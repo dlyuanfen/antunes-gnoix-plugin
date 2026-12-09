@@ -24,8 +24,11 @@ options:
   # 这里只给默认值，CI 还会在 xcodebuild 命令行再传一次。
   settingPresets: all
 packages:
-  # Antunes 本身就是 SwiftPM 包：KumoneCore + KumoneAudioDSP。
-  # 注意 Antunes 的 Package.swift 要求 swift-tools 6.2 / Xcode 26+。
+  # Antunes 本身就是 SwiftPM 包，插件只链它的 KumoneCore 产品。
+  # 注意：KumoneAudioDSP 只是 KumoneCore 内部依赖的一个 target，
+  # Antunes 3.1 的 Package.swift 里并没有名为 KumoneAudioDSP 的 product，
+  # 所以这里不能再写 product: KumoneAudioDSP，否则 xcodebuild 会报
+  # "Missing package product 'KumoneAudioDSP'"（第 4 次运行就是这么失败的）。
   kumone:
     path: ../Antunes
 targets:
@@ -72,6 +75,7 @@ targets:
       - target: GnoixPluginKit
       - package: kumone
         product: KumoneCore
-      - package: kumone
-        product: KumoneAudioDSP
+      # KumoneAudioDSP 不写在这里：它是 KumoneCore 内部的 target，
+      # 不是 Antunes 包的 product，写了 xcodebuild 会报 Missing package product。
+      # KumoneCore 自己的 target 依赖会把它一起链进来。
     # KumoneCore 的资源（汽水验证图等）由 SwiftPM 包自己带，不用这里再抄。
