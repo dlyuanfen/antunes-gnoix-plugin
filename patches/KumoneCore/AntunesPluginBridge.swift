@@ -93,13 +93,19 @@ extension QQAlbumDetailView {
 //     按一下去主页，再按一下回我的，图标按目标自动切换；
 //   * 图标再大一点：顶部 22pt，播放条里的二合一按钮 22pt。
 //
+//   * 滚动收起（v1.0.3）：向上滑时顶部胶囊自动收起，只留一个搜索
+//     入口（小圆玻璃钮，更淡）；滑回顶部恢复 3 个图标。收起态点搜索
+//     和原来一样进搜索（同一个 openSearch 入口）。
+//
 // 实现：
 //   * AntunesTopNavState —— 共享状态：当前 tab、快速切换账号弹窗。
 //     IOSMainWindow 的 selectedTab 与它双向同步（见 TopNav.patch）。
 //     toggleHomeLibrary() 在主页/我的之间切换。
 //   * AntunesTopNavPill —— 顶部导航本身：3 个图标的玻璃胶囊。
 //     挂在 IOSMainWindow.customTabContent 的顶部 overlay 里，
-//     只在 home/library 显示。
+//     只在 home/library 显示。向上滑收起时只留搜索（小圆钮），
+//     收起/展开由 AntunesTopNavState.isScrolledUp 驱动，
+//     偏移由 AntunesScrollOffsetReporter 上报。
 //   * 播放条里的二合一按钮由 MiniPlayer.patch 加在 IOSMiniPlayerBar
 //     里，读同一个 AntunesTopNavState。
 
@@ -116,6 +122,13 @@ final class AntunesTopNavState: ObservableObject {
 
     @Published var showAccountSwitcher = false
 
+    /// 列表向上滚动时顶部导航收起：只留搜索入口（v1.0.3）。
+    @Published var isScrolledUp = false
+
+    /// 滚动偏移的静止基线：第一次上报时记下，之后只看相对位移。
+    /// 不随 tab 切换重置——切走再回来时列表位置还在，基线不变才准。
+    private var scrollRestOffset: CGFloat?
+
     func select(_ tab: IOSTab) {
         if selectedTab != tab { selectedTab = tab }
     }
@@ -123,6 +136,20 @@ final class AntunesTopNavState: ObservableObject {
     /// 主页 / 我的 二合一切换：按一下换过去，再按一下换回来。
     func toggleHomeLibrary() {
         select(selectedTab == .home ? .library : .home)
+    }
+
+    /// 内容相对基线上移超过 32pt 收起，回到 8pt 以内再展开。
+    /// 忽略无上报者时的默认值（.greatestFiniteMagnitude）。
+    func updateScrollOffset(_ minY: CGFloat) {
+        guard minY.isFinite, abs(minY) < 10000 else { return }
+        if scrollRestOffset == nil { scrollRestOffset = minY }
+        let rest = scrollRestOffset ?? minY
+        let scrolled = rest - minY
+        if scrolled > 32 {
+            if !isScrolledUp { isScrolledUp = true }
+        } else if scrolled < 8 {
+            if isScrolledUp { isScrolledUp = false }
+        }
     }
 }
 
@@ -137,26 +164,46 @@ struct AntunesTopNavPill: View {
     init() {}
 
     var body: some View {
-        HStack(spacing: 8) {
-            navButton(icon: "person.2", label: "快速切换账号") {
-                topNav.showAccountSwitcher = true
-            }
-            .popover(isPresented: $topNav.showAccountSwitcher, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
-                AntunesQuickAccountPopover()
-            }
+        Group {
+            if topNav.isScrolledUp {
+                // 收起态：只留搜索入口，小圆玻璃钮，比整条胶囊更淡。
+                // 点它和整条胶囊里的搜索按钮走同一个 openSearch()。
+                Button(action: { openSearch() }) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("搜索音乐")
+                .topNavGlassCircle()
+                .shadow(color: .black.opacity(0.06), radius: 6, x: 0, y: 2)
+                .opacity(0.5)
+            } else {
+                HStack(spacing: 8) {
+                    navButton(icon: "person.2", label: "快速切换账号") {
+                        topNav.showAccountSwitcher = true
+                    }
+                    .popover(isPresented: $topNav.showAccountSwitcher, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+                        AntunesQuickAccountPopover()
+                    }
 
-            navButton(icon: "magnifyingglass", label: "搜索音乐") {
-                openSearch()
-            }
+                    navButton(icon: "magnifyingglass", label: "搜索音乐") {
+                        openSearch()
+                    }
 
-            navButton(icon: "gearshape", label: "设置") {
-                presentSettingsSheet()
+                    navButton(icon: "gearshape", label: "设置") {
+                        presentSettingsSheet()
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .topNavGlassCapsule()
+                .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 2)
+                .opacity(0.85)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .topNavGlassCapsule()
-        .shadow(color: .black.opacity(0.12), radius: 8, x: 0, y: 2)
+        .animation(.easeInOut(duration: 0.25), value: topNav.isScrolledUp)
     }
 
     private func navButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
@@ -171,6 +218,39 @@ struct AntunesTopNavPill: View {
     }
 }
 
+/// 滚动偏移上报：列表顶部在 "AntunesScrollSpace" 里的 minY。
+/// 多个上报者同时存在时取最小值（滚得最远的那一栏说了算）；
+/// 没有上报者时是默认值 .greatestFiniteMagnitude，由
+/// updateScrollOffset(_:) 忽略掉。
+struct AntunesScrollOffsetKey: PreferenceKey {
+    static var defaultValue: CGFloat = .greatestFiniteMagnitude
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = min(value, nextValue())
+    }
+}
+
+/// 放在纵向 ScrollView / List 内容的最顶部（0 高），上报内容顶部
+/// 在 "AntunesScrollSpace" 坐标系里的 minY；内容上滑时变小。
+/// 只在自己所属的 tab 选中时挂载，避免藏起来的页面（切走后不卸载，
+/// 只是 opacity 0）用旧偏移干扰当前页。
+struct AntunesScrollOffsetReporter: View {
+    let tab: IOSTab
+
+    @ObservedObject private var topNav = AntunesTopNavState.shared
+
+    var body: some View {
+        if topNav.selectedTab == tab {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: AntunesScrollOffsetKey.self,
+                    value: proxy.frame(in: .named("AntunesScrollSpace")).minY
+                )
+            }
+            .frame(height: 0)
+        }
+    }
+}
+
 private extension View {
     @ViewBuilder
     func topNavGlassCapsule() -> some View {
@@ -179,7 +259,18 @@ private extension View {
         } else {
             self
                 .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 0.5))
+                .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.5))
+        }
+    }
+
+    @ViewBuilder
+    func topNavGlassCircle() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular, in: Circle())
+        } else {
+            self
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.15), lineWidth: 0.5))
         }
     }
 }
