@@ -80,6 +80,11 @@ targets:
         ONLY_ACTIVE_ARCH: NO
         SKIP_INSTALL: NO
         CODE_SIGNING_ALLOWED: NO
+        # 第 7 次运行的教训：只靠 info.path，Xcode 有时会给 framework
+        # 生成默认 Info.plist，导致包里没有 GnoixPluginID 等键、校验失败。
+        # 这里再显式指定一次，强制用 Resources/Info.plist。
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         # 后台音频：切后台继续播就靠这个（与 Info.plist 的 UIBackgroundModes 配合）。
         # 插件最终要和宿主用同一证书签名才能被 dlopen，CI 先编未签名的；
         # 侧载时由侧载工具重签，见 README。

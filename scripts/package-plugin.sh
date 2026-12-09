@@ -14,6 +14,10 @@ OUT="${2:-build/Antunes.gnoixplugin}"
 rm -rf build/staging
 mkdir -p build/staging "$(dirname "$OUT")"
 cp -R "$FRAMEWORK" build/staging/
+# 保险：Xcode 有时会忽略 project.yml 里的 info.path，给 framework 生成一个
+# 默认 Info.plist（第 7 次运行就是这么失败的：包里缺 GnoixPluginID 等键）。
+# 这里直接把我们的 Resources/Info.plist 盖过去，保证进包的一定是对的。
+cp Resources/Info.plist build/staging/AntunesPlugin.framework/Info.plist
 cp manifest.json build/staging/
 # 顶层就是 manifest.json + AntunesPlugin.framework/，不要多一层目录。
 ( cd build/staging && zip -qr -X "../$(basename "$OUT")" manifest.json AntunesPlugin.framework )
