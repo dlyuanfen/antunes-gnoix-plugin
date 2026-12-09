@@ -11,6 +11,16 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                if tab != selectedTab { selectedTab = tab }
 +            }
              .onChange(of: account.authenticatedAccountID) { _ in
+@@ -440,6 +440,9 @@ public struct IOSMainWindow: View {
+             // 顶栏靠这个判断要不要换成渐进模糊；这里只取几何方向，和底栏
+             // 的 `horizontal`（还要求有正在播放的歌）解耦。
+             .frame(maxWidth: .infinity, maxHeight: .infinity)
++            // 插件：滚动收起导航 —— 子页面用 AntunesScrollOffsetReporter 上报偏移。
++            .coordinateSpace(name: "AntunesScrollSpace")
++            .onPreferenceChange(AntunesScrollOffsetKey.self) { AntunesTopNavState.shared.updateScrollOffset($0) }
+             .environment(\.isLandscapeWindow, isLandscape)
+             .environment(\.floatingChromeClearance, clearance)
+             .environment(\.miniPlayerFrame, miniPlayerFrame)
 @@ -490,2 +490,13 @@
                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
 +                // 插件顶部导航：只在「主页」和「我的」显示，悬在导航栏右侧。
@@ -50,3 +60,43 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +            }
          }
          .task(id: scenePhase == .active ? account.authenticatedAccountID : nil) {
+@@ -1878,6 +1881,10 @@ struct IOSLibraryView: View {
+     @ViewBuilder
+     private func libraryList(columns: HomeColumn) -> some View {
+         List {
++            // 插件：滚动收起导航 —— 0 高首行，只报列表顶部的偏移。
++            AntunesScrollOffsetReporter(tab: .library)
++                .listRowInsets(EdgeInsets())
++                .listRowSeparator(.hidden)
+             // Profile / Login header
+             if columns != .right { Section {
+                 SyncedLoginButtons()
+diff --git a/Sources/Kumone/Features/Home/HomeView.swift b/Sources/Kumone/Features/Home/HomeView.swift
+--- a/Sources/Kumone/Features/Home/HomeView.swift
++++ b/Sources/Kumone/Features/Home/HomeView.swift
+@@ -282,7 +282,7 @@ struct HomeView: View {
+             embeddedBody
+         } else if showsMultiPlatformFeed {
+             // 多平台形态：推荐页就是按设置顺序排的块列表，当前平台也是其中一块。
+-            ScrollView { HomeFeedBlocksShelf() }
++            ScrollView { AntunesScrollOffsetReporter(tab: .home); HomeFeedBlocksShelf() }
+                 .navigationTitle("推荐")
+         } else if qqAuth.isLoggedIn && !account.hasAuthCookie {
+             QQHomeView()
+@@ -305,7 +305,7 @@ struct HomeView: View {
+                     landscapeColumn(side: .right, width: geometry.size.width / 2)
+                 }
+             } else {
+-                ScrollView { stateBody(geometry.size) }
++                ScrollView { AntunesScrollOffsetReporter(tab: .home); stateBody(geometry.size) }
+             }
+             #else
+             ScrollView { stateBody(geometry.size) }
+@@ -372,6 +372,7 @@ struct HomeView: View {
+         let gap: CGFloat = 10
+         let featureWidth = max(96, (width - 2 * inset - 2 * gap) / 3)
+         return ScrollView {
++            AntunesScrollOffsetReporter(tab: .home)
+             loadedBody(cardSize: max(1, (width - 2 * Theme.Layout.contentInset - 32) / 3),
+                        featureCardWidth: featureWidth,
+                        featureGap: gap,
