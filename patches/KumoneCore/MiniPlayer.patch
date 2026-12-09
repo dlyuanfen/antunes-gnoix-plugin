@@ -18,7 +18,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  
      var body: some View {
          playerBarSurface
-@@ -1129,59 +1129,76 @@
+@@ -1129,59 +1129,75 @@
          }
      }
  
@@ -144,7 +144,6 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                .accessibilityLabel(topNav.selectedTab == .home ? "我的" : "主页")
 +                .accessibilityIdentifier("mini-player-home-library-toggle")
 +            }
-+        }
          }
          .padding(.leading, 12)
          .padding(.trailing, 6)
