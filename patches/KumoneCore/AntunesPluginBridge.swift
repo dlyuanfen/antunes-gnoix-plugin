@@ -102,27 +102,27 @@ extension QQAlbumDetailView {
 //     它的工具条由补丁关掉）。
 
 @MainActor
-public final class AntunesTopNavState: ObservableObject {
+final class AntunesTopNavState: ObservableObject {
 
-    public static let shared = AntunesTopNavState()
+    static let shared = AntunesTopNavState()
 
     /// 插件打开顶部导航。桥接文件只在插件构建里存在，
     /// 所以这里恒为 true；补丁里用它当开关，读起来比硬编码清楚。
-    public static let topNavEnabled = true
+    static let topNavEnabled = true
 
     /// 5 秒不用就收起。
-    public static let idleCollapseDelay: TimeInterval = 5
+    static let idleCollapseDelay: TimeInterval = 5
 
-    @Published public var selectedTab: IOSTab = .library
+    @Published var selectedTab: IOSTab = .library
 
-    @Published public var isCollapsed = false
+    @Published var isCollapsed = false
 
-    @Published public var showAccountSwitcher = false
+    @Published var showAccountSwitcher = false
 
     private var idleTask: Task<Void, Never>?
 
     /// 任何一次对导航的操作都调它：展开并重起 5 秒计时。
-    public func noteInteraction() {
+    func noteInteraction() {
         idleTask?.cancel()
         if isCollapsed {
             withAnimation(.spring(duration: 0.35)) { isCollapsed = false }
@@ -134,17 +134,17 @@ public final class AntunesTopNavState: ObservableObject {
         }
     }
 
-    public func select(_ tab: IOSTab) {
+    func select(_ tab: IOSTab) {
         if selectedTab != tab { selectedTab = tab }
         noteInteraction()
     }
 
-    public func expand() {
+    func expand() {
         noteInteraction()
     }
 }
 
-public struct AntunesTopNavPill: View {
+struct AntunesTopNavPill: View {
 
     @Environment(\.openSearch) private var openSearch
 
@@ -152,9 +152,9 @@ public struct AntunesTopNavPill: View {
 
     @ObservedObject private var topNav = AntunesTopNavState.shared
 
-    public init() {}
+    init() {}
 
-    public var body: some View {
+    var body: some View {
         ZStack(alignment: .trailing) {
             if topNav.isCollapsed {
                 orb
@@ -274,11 +274,11 @@ private struct AntunesQuickAccountItem: Identifiable {
     let onSelect: () -> Void
 }
 
-public struct AntunesQuickAccountPopover: View {
+struct AntunesQuickAccountPopover: View {
 
-    public init() {}
+    init() {}
 
-    public var body: some View {
+    var body: some View {
         let content = VStack(spacing: 2) {
             if quickAccountItems.isEmpty {
                 Text("暂无已登录账号")
