@@ -1,0 +1,77 @@
+# XcodeGen 工程定义：AntunesPlugin
+#
+# 这是本仓库的“成品”形态：不用手写 project.pbxproj，跑
+#   ./scripts/generate-xcodeproj.sh
+# 就能生成 AntunesPlugin.xcodeproj。GitHub Actions 工作流也是这么干的。
+#
+# 目录布局（与 README 一致，三个仓库平级）：
+#   <workspace>/Antunes                  # Anyu1014/Antunes，branch 3.1
+#   <workspace>/Gnoix                    # oilycn/Gnoix，main
+#   <workspace>/antunes-gnoix-plugin     # 本仓库（project.yml 所在目录）
+#
+# 为什么 PluginKit 不走 SwiftPM：
+# Gnoix 的 PluginKit 不是一个 SwiftPM 包，它是 Gnoix.xcodeproj 里的一个
+# framework target（见 Gnoix/docs/BUILD.md §4：开源版 xcodeproj 只含纯净宿主
+# 与公开 SDK GnoixPluginKit）。所以这里把它当作一个普通的 framework target，
+# 源码直接引用 ../Gnoix/PluginKit/Contract 与 ../Gnoix/PluginKit/Plugin。
+# ObjC 目录（GnoixDecompressor）是宿主用的解压工具，插件用不到，排除。
+name: AntunesPlugin
+options:
+  bundleIdPrefix: com.antunes.gnoix.plugin
+  deploymentTarget:
+    iOS: "16.0"
+  # 插件是动态库，宿主 dlopen 它；ABI 稳定靠 Library Evolution。
+  # 这里只给默认值，CI 还会在 xcodebuild 命令行再传一次。
+  settingPresets: all
+packages:
+  # Antunes 本身就是 SwiftPM 包：KumoneCore + KumoneAudioDSP。
+  # 注意 Antunes 的 Package.swift 要求 swift-tools 6.2 / Xcode 26+。
+  kumone:
+    path: ../Antunes
+targets:
+  GnoixPluginKit:
+    type: framework
+    platform: iOS
+    sources:
+      - path: ../Gnoix/PluginKit/Contract
+        excludes:
+          - ObjC
+      - path: ../Gnoix/PluginKit/Plugin
+    settings:
+      base:
+        BUILD_LIBRARY_FOR_DISTRIBUTION: YES
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        SUPPORTED_PLATFORMS: iphoneos
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: NO
+        SKIP_INSTALL: NO
+        CODE_SIGNING_ALLOWED: NO
+  AntunesPlugin:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Sources/AntunesPlugin
+    info:
+      path: Resources/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.antunes.gnoix.plugin.antunes
+        BUILD_LIBRARY_FOR_DISTRIBUTION: YES
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        SUPPORTED_PLATFORMS: iphoneos
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: NO
+        SKIP_INSTALL: NO
+        CODE_SIGNING_ALLOWED: NO
+        # 后台音频：切后台继续播就靠这个（与 Info.plist 的 UIBackgroundModes 配合）。
+        # 插件最终要和宿主用同一证书签名才能被 dlopen，CI 先编未签名的；
+        # 侧载时由侧载工具重签，见 README。
+    dependencies:
+      - target: GnoixPluginKit
+      - package: kumone
+        product: KumoneCore
+      - package: kumone
+        product: KumoneAudioDSP
+    # KumoneCore 的资源（汽水验证图等）由 SwiftPM 包自己带，不用这里再抄。
