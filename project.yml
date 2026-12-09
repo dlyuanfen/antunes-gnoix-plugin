@@ -69,6 +69,37 @@ targets:
       - path: Sources/AntunesPlugin
     info:
       path: Resources/Info.plist
+      # 根因（第 7/8/9 次运行都栽在这里）：XcodeGen 每次生成工程时都会
+      # 把 info.path 指向的文件整个重写，只写下面 properties 列出的键加上
+      # 自动生成的默认值。只写 path、不写 properties 时，重写出来的就是
+      # 一个不含任何 Gnoix 键的默认 plist——构建处理的、打包拷贝的都是它，
+      # 所以第 8/9 次运行在打包脚本里先 rm 再 cp 也救不回来，源文件本身
+      # 在生成工程那一步就已经被换掉了。
+      # 因此全部键必须写在这里；Resources/Info.plist 只是 XcodeGen 的
+      # 落盘位置，不要只在那个文件里改键。
+      properties:
+        CFBundleDevelopmentRegion: en
+        CFBundleExecutable: AntunesPlugin
+        CFBundleIdentifier: com.antunes.gnoix.plugin.antunes
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: AntunesPlugin
+        CFBundlePackageType: FMWK
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleSupportedPlatforms:
+          - iPhoneOS
+        CFBundleVersion: "1"
+        GnoixPluginAPIVersion: 1
+        GnoixPluginEntryClass: AntunesPluginEntry
+        GnoixPluginID: antunes
+        GnoixPluginName: Antunes
+        MinimumOSVersion: "16.0"
+        UIDeviceFamily:
+          - 1
+          - 2
+        UIRequiredDeviceCapabilities:
+          - arm64
+        UIBackgroundModes:
+          - audio
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.antunes.gnoix.plugin.antunes
@@ -80,9 +111,8 @@ targets:
         ONLY_ACTIVE_ARCH: NO
         SKIP_INSTALL: NO
         CODE_SIGNING_ALLOWED: NO
-        # 第 7 次运行的教训：只靠 info.path，Xcode 有时会给 framework
-        # 生成默认 Info.plist，导致包里没有 GnoixPluginID 等键、校验失败。
-        # 这里再显式指定一次，强制用 Resources/Info.plist。
+        # 注意：XcodeGen 会按上面 info.properties 重写 Resources/Info.plist，
+        # 构建处理的就是那个文件；这里再显式指定一次，强制用它。
         INFOPLIST_FILE: Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         # 后台音频：切后台继续播就靠这个（与 Info.plist 的 UIBackgroundModes 配合）。
