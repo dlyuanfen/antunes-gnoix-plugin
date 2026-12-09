@@ -52,6 +52,12 @@ jobs:
           repository: oilycn/Gnoix
           path: Gnoix
 
+      - name: Make scripts executable
+        working-directory: antunes-gnoix-plugin
+        # 脚本是通过 GitHub API 推上去的，丢失了可执行位（100644），
+        # 直接 ./scripts/*.sh 会 Permission denied；这里先恢复。
+        run: chmod +x scripts/*.sh
+
       - name: Select Xcode
         run: |
           # 不要用 DEVELOPER_DIR 环境变量硬指 Xcode 路径：
