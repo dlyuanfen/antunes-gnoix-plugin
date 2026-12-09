@@ -82,24 +82,26 @@ extension QQAlbumDetailView {
     }
 }
 
-// MARK: - 顶部导航（插件专属，v1.0.1）
+// MARK: - 顶部导航（插件专属，v1.0.2）
 //
-// 用户要求：底栏导航只留「主页」「我的」，并搬到右上角那一排；
-// 右上角去掉「私信」；这一排在「主页」和「我的」都显示；
-// 导航比原来小一点，玻璃透明；5 秒不用自动缩成一个小球，
-// 小球停在原来「设置」那个位置（最右端），小球是主页图标，
-// 点一下弹出全部选项。
+// 用户要求（v1.0.2）：
+//   * 顶部胶囊不再 5 秒自动收起（小球取消），一直展开；
+//   * 主页 / 我的 从顶部胶囊拿掉，恢复成账号、搜索、设置 3 个图标
+//     （私信按用户之前的要求仍不放回来）；
+//   * 主页 / 我的 二合一成一个按钮，放到播放条最右端（原来播放列表的
+//     位置往后一位，4 个播放按钮整体前移，播放列表按钮保留）；
+//     按一下去主页，再按一下回我的，图标按目标自动切换；
+//   * 图标再大一点：顶部 22pt，播放条里的二合一按钮 22pt。
 //
 // 实现：
-//   * AntunesTopNavState —— 共享状态：当前 tab、收起/展开、5 秒闲置
-//     计时、快速切换账号弹窗。IOSMainWindow 的 selectedTab 与它
-//     双向同步（见 patches/KumoneCore/TopNav.patch）。
-//   * AntunesTopNavPill —— 顶部导航本身：展开是 5 个图标的玻璃胶囊，
-//     收起是主页图标的小圆球。挂在 IOSMainWindow.customTabContent 的
-//     顶部 overlay 里，只在 home/library 显示。
-//   * AntunesQuickAccountPopover —— 原 IOSLibraryView 里快速切换账号
-//     的弹窗内容，原样搬过来（IOSLibraryView 里的那份已不再用，
-//     它的工具条由补丁关掉）。
+//   * AntunesTopNavState —— 共享状态：当前 tab、快速切换账号弹窗。
+//     IOSMainWindow 的 selectedTab 与它双向同步（见 TopNav.patch）。
+//     toggleHomeLibrary() 在主页/我的之间切换。
+//   * AntunesTopNavPill —— 顶部导航本身：3 个图标的玻璃胶囊。
+//     挂在 IOSMainWindow.customTabContent 的顶部 overlay 里，
+//     只在 home/library 显示。
+//   * 播放条里的二合一按钮由 MiniPlayer.patch 加在 IOSMiniPlayerBar
+//     里，读同一个 AntunesTopNavState。
 
 @MainActor
 final class AntunesTopNavState: ObservableObject {
@@ -110,37 +112,17 @@ final class AntunesTopNavState: ObservableObject {
     /// 所以这里恒为 true；补丁里用它当开关，读起来比硬编码清楚。
     static let topNavEnabled = true
 
-    /// 5 秒不用就收起。
-    static let idleCollapseDelay: TimeInterval = 5
-
     @Published var selectedTab: IOSTab = .library
-
-    @Published var isCollapsed = false
 
     @Published var showAccountSwitcher = false
 
-    private var idleTask: Task<Void, Never>?
-
-    /// 任何一次对导航的操作都调它：展开并重起 5 秒计时。
-    func noteInteraction() {
-        idleTask?.cancel()
-        if isCollapsed {
-            withAnimation(.spring(duration: 0.35)) { isCollapsed = false }
-        }
-        idleTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(Self.idleCollapseDelay))
-            guard !Task.isCancelled else { return }
-            withAnimation(.spring(duration: 0.35)) { isCollapsed = true }
-        }
-    }
-
     func select(_ tab: IOSTab) {
         if selectedTab != tab { selectedTab = tab }
-        noteInteraction()
     }
 
-    func expand() {
-        noteInteraction()
+    /// 主页 / 我的 二合一切换：按一下换过去，再按一下换回来。
+    func toggleHomeLibrary() {
+        select(selectedTab == .home ? .library : .home)
     }
 }
 
@@ -155,84 +137,34 @@ struct AntunesTopNavPill: View {
     init() {}
 
     var body: some View {
-        ZStack(alignment: .trailing) {
-            if topNav.isCollapsed {
-                orb
-                    .transition(.scale(scale: 0.5, anchor: .trailing).combined(with: .opacity))
-            } else {
-                pill
-                    .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
-            }
-        }
-        .animation(.spring(duration: 0.35), value: topNav.isCollapsed)
-        .onAppear { topNav.noteInteraction() }
-        .onChange(of: topNav.selectedTab) { _ in topNav.noteInteraction() }
-        .shadow(color: .black.opacity(0.12), radius: 8, x: 0, y: 2)
-    }
-
-    private var pill: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             navButton(icon: "person.2", label: "快速切换账号") {
                 topNav.showAccountSwitcher = true
-                topNav.noteInteraction()
             }
             .popover(isPresented: $topNav.showAccountSwitcher, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
                 AntunesQuickAccountPopover()
             }
 
-            tabButton(tab: .home, icon: "house")
-            tabButton(tab: .library, icon: "person")
-
             navButton(icon: "magnifyingglass", label: "搜索音乐") {
                 openSearch()
-                topNav.noteInteraction()
             }
 
             navButton(icon: "gearshape", label: "设置") {
                 presentSettingsSheet()
-                topNav.noteInteraction()
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .topNavGlassCapsule()
-    }
-
-    private var orb: some View {
-        Button {
-            topNav.expand()
-        } label: {
-            Image(systemName: "house.fill")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 40, height: 40)
-        }
-        .buttonStyle(.plain)
-        .topNavGlassCircle()
-        .accessibilityLabel("打开导航")
-    }
-
-    private func tabButton(tab: IOSTab, icon: String) -> some View {
-        let active = topNav.selectedTab == tab
-        return Button {
-            topNav.select(tab)
-        } label: {
-            Image(systemName: active ? icon + ".fill" : icon)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 30, height: 30)
-                .background(active ? Theme.accent.opacity(0.16) : Color.clear, in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(tab == .home ? "主页" : "我的")
+        .shadow(color: .black.opacity(0.12), radius: 8, x: 0, y: 2)
     }
 
     private func navButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Theme.accent)
-                .frame(width: 30, height: 30)
+                .frame(width: 40, height: 40)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -248,17 +180,6 @@ private extension View {
             self
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 0.5))
-        }
-    }
-
-    @ViewBuilder
-    func topNavGlassCircle() -> some View {
-        if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: Circle())
-        } else {
-            self
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 0.5))
         }
     }
 }
