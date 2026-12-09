@@ -31,6 +31,15 @@ packages:
   # "Missing package product 'KumoneAudioDSP'"（第 4 次运行就是这么失败的）。
   kumone:
     path: ../Antunes
+  # Gnoix 的 PluginKit 里有文件 import Kingfisher（图片解密处理器
+  # AutoDecryptImageProcessor 等）。Gnoix 自己的工程用 CocoaPods 供 Kingfisher
+  #（见 Gnoix/Podfile：GnoixPluginKit target 也 pod 'Kingfisher'），
+  # 但我们的 XcodeGen 工程没有 CocoaPods，所以这里改走 SwiftPM 拉 Kingfisher，
+  # 只链给 GnoixPluginKit target。第 5 次运行就是缺它失败的：
+  # "unable to resolve module dependency: 'Kingfisher'"。
+  kingfisher:
+    url: https://github.com/onevcat/Kingfisher
+    from: "8.0.0"
 targets:
   GnoixPluginKit:
     type: framework
@@ -40,6 +49,9 @@ targets:
         excludes:
           - ObjC
       - path: ../Gnoix/PluginKit/Plugin
+    dependencies:
+      - package: kingfisher
+        product: Kingfisher
     settings:
       base:
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
