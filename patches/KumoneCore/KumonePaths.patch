@@ -1,0 +1,19 @@
+--- a/Sources/Kumone/Core/Storage/KumonePaths.swift
++++ b/Sources/Kumone/Core/Storage/KumonePaths.swift
+@@ -1,7 +1,16 @@
+ import Foundation
+ 
+ enum KumonePaths {
++    /// 插件模式下由宿主注入的目录。Gnoix 插件没有自己的 App 沙盒根，
++    /// 数据要写进宿主给的 context.storage.dataDirectory。
++    /// 由 AntunesPluginBridge.configureStorage() 在首帧前设置；
++    /// 不设置时保持原行为（Library/Application Support/Kumone）。
++    /// 注意：各 store 的 static let 在首次访问时才读这个值，
++    /// 所以设置时机必须早于 DownloadManager.start() / account.bootstrap()。
++    static var overrideApplicationSupport: URL?
++
+     static var applicationSupport: URL {
++        if let overrideApplicationSupport { return overrideApplicationSupport }
+         #if DEBUG
+         if let path = Bundle.main.object(forInfoDictionaryKey: "KumoneTestingDirectory") as? String {
+             return URL(fileURLWithPath: path, isDirectory: true)
