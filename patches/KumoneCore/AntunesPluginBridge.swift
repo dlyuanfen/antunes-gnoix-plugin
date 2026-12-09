@@ -59,3 +59,25 @@ public enum AntunesPluginBridge {
     // 在 KumoneCore 内部可读；等 AntunesNowPlaying.swift 要接时再取消注释，
     // 并补 import Combine。
 }
+
+// MARK: - 补 Antunes 3.1 里缺的构造器
+//
+// AlbumDetailView / QQAlbumDetailView 只有合成的 memberwise init，
+// 而它们的 private 存储属性让这个合成 init 也是 private 的，
+// 于是 Navigation / Collections / QQDiscovery / Search 里的跨文件调用
+// 编不过（第 6 次运行的 7 处 "initializer is inaccessible due to
+// 'private' protection level"）。这里补两个 internal init，
+// 其余属性都有默认值或 wrapper 默认值，不用逐个赋值。
+// 注意：init 写在 extension 里，不改上游文件，CI 拷桥接文件时自动带上。
+
+extension AlbumDetailView {
+    init(albumID: Int) {
+        self.albumID = albumID
+    }
+}
+
+extension QQAlbumDetailView {
+    init(album: QQMusicAuth.AlbumSummary) {
+        self.album = album
+    }
+}
