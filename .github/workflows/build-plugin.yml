@@ -80,6 +80,7 @@ jobs:
              Antunes/Sources/Kumone/AntunesPluginBridge.swift
           cd Antunes
           git apply ../antunes-gnoix-plugin/patches/KumoneCore/KumonePaths.patch
+          git apply ../antunes-gnoix-plugin/patches/KumoneCore/TopNav.patch
           git diff --stat
 
       - name: Install XcodeGen
