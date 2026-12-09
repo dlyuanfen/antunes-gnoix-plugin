@@ -24,3 +24,14 @@ done
 
 xcodegen generate --spec project.yml
 echo "generated: AntunesPlugin.xcodeproj"
+
+# 第 7–9 次运行的教训：xcodegen 会按 project.yml 的 info.properties
+# 重写 Resources/Info.plist；如果 properties 里漏了 Gnoix 键，这里就地
+# 报错，别等到打包才暴露。
+if command -v plutil >/dev/null 2>&1; then
+  for key in GnoixPluginID GnoixPluginName GnoixPluginEntryClass GnoixPluginAPIVersion; do
+    val="$(plutil -extract "$key" raw Resources/Info.plist 2>/dev/null || true)"
+    [ -n "$val" ] || { echo "generated Info.plist missing $key — check project.yml info.properties" >&2; exit 1; }
+  done
+  echo "generated Info.plist OK: GnoixPluginID=$(plutil -extract GnoixPluginID raw Resources/Info.plist)"
+fi
