@@ -14,14 +14,22 @@ OUT="${2:-build/Antunes.gnoixplugin}"
 rm -rf build/staging
 mkdir -p build/staging "$(dirname "$OUT")"
 cp -R "$FRAMEWORK" build/staging/
-# 保险：Xcode 有时会忽略 project.yml 里的 info.path，给 framework 生成一个
-# 默认 Info.plist（第 7 次运行就是这么失败的：包里缺 GnoixPluginID 等键）。
-# 直接 cp 盖过去并不可靠：第 8 次运行证明，打包后的 Info.plist 里仍然没有
-# Gnoix 键——编出的 framework 顶层 Info.plist 是指向
-# Versions/Current/Resources/Info.plist 的符号链接，cp 跟着链接写到了别处，
-# zip 进包的仍是默认 plist。所以先 rm 掉链接本身（rm 只删链接不跟链接），
-# 再把我们的 Resources/Info.plist 以普通文件拷进去；Versions 下的
-# Resources/Info.plist 也同样处理，保证无论读哪条路径都是对的。
+# 保险：打包用的 Info.plist 必须是我们自己的那份。第 7/8/9 次运行的教训：
+# Resources/Info.plist 会在生成工程时被 XcodeGen 按 project.yml 的
+# info.properties 整个重写——如果 properties 里漏了 Gnoix 键，源文件本身
+# 就是默认 plist，再怎么 rm 再 cp 也救不回来。
+# 所以先验源文件：四个 Gnoix 键必须都在，缺了就地报错并打印诊断。
+if command -v plutil >/dev/null 2>&1; then
+  for key in GnoixPluginID GnoixPluginName GnoixPluginEntryClass GnoixPluginAPIVersion; do
+    val="$(plutil -extract "$key" raw Resources/Info.plist 2>/dev/null || true)"
+    [ -n "$val" ] || { echo "source Info.plist missing $key (XcodeGen regenerated it — check project.yml info.properties)" >&2; ls -l Resources/Info.plist; plutil -p Resources/Info.plist 2>/dev/null || true; exit 1; }
+  done
+  echo "source Info.plist OK: GnoixPluginID=$(plutil -extract GnoixPluginID raw Resources/Info.plist)"
+fi
+# 再把源文件以普通文件拷进 staged framework。注意：编出的 framework 顶层
+# Info.plist 可能是符号链接（指向 Versions/Current/Resources/Info.plist），
+# 直接 cp 会跟着链接写到别处，所以先 rm 掉链接本身（rm 只删链接不跟链接）；
+# Versions 下的 Resources/Info.plist 也同样处理，保证无论读哪条路径都是对的。
 STAGED_FW="build/staging/AntunesPlugin.framework"
 rm -f "$STAGED_FW/Info.plist"
 cp Resources/Info.plist "$STAGED_FW/Info.plist"
