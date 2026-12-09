@@ -1,83 +1,53 @@
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -167,7 +167,16 @@
+@@ -89,4 +89,9 @@
              .onChange(of: selectedTab) { tab in
- 
                  if tab != .search { previousTab = tab }
-+
 +                // 插件顶部导航：底栏 tab 与共享导航状态双向同步。
 +                AntunesTopNavState.shared.selectedTab = tab
- 
              }
-+
 +            .onReceive(AntunesTopNavState.shared.$selectedTab) { tab in
-+
 +                if tab != selectedTab { selectedTab = tab }
-+
 +            }
- 
              .onChange(of: account.authenticatedAccountID) { _ in
-@@ -887,3 +887,24 @@
+@@ -459,2 +459,13 @@
                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
- 
 +                // 插件顶部导航：只在「主页」和「我的」显示，悬在导航栏右侧。
 +                .overlay(alignment: .topTrailing) {
-+
 +                    if activeTab == .home || activeTab == .library {
-+
 +                        GeometryReader { proxy in
-+
 +                            AntunesTopNavPill()
-+
 +                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-+
 +                                .padding(.top, proxy.safeAreaInsets.top + 6)
-+
 +                                .padding(.trailing, 14)
-+
 +                        }
-+
 +                    }
-+
 +                }
-+
                  .background {
-@@ -944,5 +944,6 @@
+@@ -488,3 +488,4 @@
          let hasTrack = player.hasCurrentTrack
- 
 +        // 插件：底栏导航胶囊已移到顶部（AntunesTopNavPill），这里只留歌词条。
-         let showsNav = !settings.onlyLibrarySection && !AntunesTopNavState.topNavEnabled
- 
+-        let showsNav = !settings.onlyLibrarySection
++        let showsNav = !settings.onlyLibrarySection && !AntunesTopNavState.topNavEnabled
          let lyricSlot = lyricsOpen && hasTrack
-@@ -1358,5 +1358,9 @@
+@@ -703,3 +703,6 @@
      private func isTabEnabled(_ tab: IOSTab) -> Bool {
- 
 +        // 插件：导航只留「主页」和「我的」，精选/漫游/搜索不在底栏出现
 +        //（搜索仍可从顶部放大镜进入）。
 +        if AntunesTopNavState.topNavEnabled { return tab == .home || tab == .library }
-+
          switch tab {
- 
          case .home: return settings.showHome
-@@ -2947,5 +2947,8 @@
+@@ -1534,3 +1534,5 @@
          .navigationTitle("我的")
- 
          .toolbar {
-+
 +            // 插件：工具条已并入顶部导航 AntunesTopNavPill，私信入口移除。
 +            if !AntunesTopNavState.topNavEnabled {
- 
              // 两个按钮放进同一个分组，系统才会把它们并排靠在一起；
-@@ -3035,9 +3035,11 @@
+@@ -1578,5 +1578,6 @@
                      .accessibilityLabel("设置")
- 
                  }
- 
              }
- 
 +            }
-+
          }
- 
          .task(id: scenePhase == .active ? account.authenticatedAccountID : nil) {
