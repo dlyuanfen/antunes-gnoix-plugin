@@ -1,16 +1,16 @@
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -377,7 +377,7 @@
-                 : AnyLayout(VStackLayout(spacing: 8))
-             let playerWidth = min(316, max(256, (size.width - 36) * 0.36))
+@@ -407,7 +407,7 @@
+             let playerWidth = horizontal
+                 ? max(240, size.width * 0.46 - 18)
+                 : min(316, max(256, (size.width - 36) * 0.36))
              let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
 -            let bottomOffset: CGFloat = -14
 +            let bottomOffset: CGFloat = -59
              let landscapeBottomInset: CGFloat = 20
              let chromeHeight = barHeight + (!horizontal && player.hasCurrentTrack
-                 ? Theme.Layout.FloatingChrome.miniPlayerHeight + Theme.Layout.FloatingChrome.barSpacing : 0)
-@@ -1072,6 +1072,7 @@
+@@ -1107,6 +1107,7 @@
      /// 抬手当成无效动作丢掉——长按只算按住，不产生跳转。
      @State private var longPressAt: Date?
      @State private var showPlaybackQueue = false
@@ -18,7 +18,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  
      var body: some View {
          playerBarSurface
-@@ -1129,59 +1129,75 @@
+@@ -1164,59 +1164,75 @@
          }
      }
  
