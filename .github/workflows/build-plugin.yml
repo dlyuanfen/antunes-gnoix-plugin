@@ -1,0 +1,108 @@
+# 在 GitHub 的 macOS runner 上编出成品 Antunes.gnoixplugin.
+#
+# 这是本仓库的“成品”路径：本机是 Linux、没有 Xcode，编不出 iOS 二进制，
+# 所以成品不在这里编，而是在 GitHub Actions 的 macOS runner 上编。
+# 用法：
+#   1. 把本仓库推到你自己的 GitHub 仓库（公开或私有都行）。
+#   2. 打开仓库的 Actions 页，点 Build Antunes plugin → Run workflow。
+#   3. 跑完后在 Artifacts 里下载 Antunes.gnoixplugin，导入 Gnoix。
+#      （设置 → 插件管理，见 Gnoix QUICKSTART §6：插件放 Documents/Plugins
+#       或在设置里导入；manifest 的 apiVersion 要与宿主一致。）
+#
+# 每次跑都会从上游重新拉源码、打补丁、重新编，所以产物永远对应
+# Antunes 3.1 + Gnoix main 当时的代码；上游改了契约，CI 会直接编失败，
+# 而不是悄悄给你一个旧版插件。
+name: Build Antunes plugin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "Sources/**"
+      - "patches/**"
+      - "project.yml"
+      - "manifest.json"
+      - "scripts/**"
+      - ".github/workflows/build-plugin.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      # Antunes 的 release 工作流用的就是 Xcode 27.2；先显式选它，
+      # 找不到再回退到 runner 默认的 Xcode。
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Checkout this repo (scaffold)
+        uses: actions/checkout@v4
+        with:
+          path: antunes-gnoix-plugin
+
+      - name: Checkout Antunes 3.1
+        uses: actions/checkout@v4
+        with:
+          repository: Anyu1014/Antunes
+          ref: "3.1"
+          path: Antunes
+
+      - name: Checkout Gnoix (PluginKit)
+        uses: actions/checkout@v4
+        with:
+          repository: oilycn/Gnoix
+          path: Gnoix
+
+      - name: Select Xcode
+        run: |
+          if [ -d "$DEVELOPER_DIR" ]; then
+            sudo xcode-select -s "$DEVELOPER_DIR"
+          else
+            echo "Xcode_27.2 not found, using default: $(xcode-select -p)"
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Apply KumoneCore patches
+        run: |
+          cp antunes-gnoix-plugin/patches/KumoneCore/AntunesPluginBridge.swift \
+             Antunes/Sources/Kumone/AntunesPluginBridge.swift
+          cd Antunes
+          git apply ../antunes-gnoix-plugin/patches/KumoneCore/KumonePaths.patch
+          git diff --stat
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: antunes-gnoix-plugin
+        run: ./scripts/generate-xcodeproj.sh
+
+      - name: Build AntunesPlugin framework (arm64, unsigned)
+        working-directory: antunes-gnoix-plugin
+        run: |
+          xcodebuild \
+            -project AntunesPlugin.xcodeproj \
+            -scheme AntunesPlugin \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/xcodebuild \
+            BUILD_LIBRARY_FOR_DISTRIBUTION=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package .gnoixplugin
+        working-directory: antunes-gnoix-plugin
+        run: ./scripts/package-plugin.sh
+
+      - name: Upload Antunes.gnoixplugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: Antunes.gnoixplugin
+          path: antunes-gnoix-plugin/build/Antunes.gnoixplugin
+          if-no-files-found: error
+          retention-days: 30
