@@ -93,7 +93,7 @@ targets:
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: AntunesPlugin
         CFBundlePackageType: FMWK
-        CFBundleShortVersionString: "1.0.4"
+        CFBundleShortVersionString: "1.0.5"
         CFBundleSupportedPlatforms:
           - iPhoneOS
         CFBundleVersion: "1"

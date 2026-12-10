@@ -11,92 +11,48 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                if tab != selectedTab { selectedTab = tab }
 +            }
              .onChange(of: account.authenticatedAccountID) { _ in
-@@ -440,6 +440,9 @@ public struct IOSMainWindow: View {
-             // 顶栏靠这个判断要不要换成渐进模糊；这里只取几何方向，和底栏
-             // 的 `horizontal`（还要求有正在播放的歌）解耦。
-             .frame(maxWidth: .infinity, maxHeight: .infinity)
-+            // 插件：滚动收起导航 —— 子页面用 AntunesScrollOffsetReporter 上报偏移。
-+            .coordinateSpace(name: "AntunesScrollSpace")
-+            .onPreferenceChange(AntunesScrollOffsetKey.self) { AntunesTopNavState.shared.updateScrollOffset($0) }
-             .environment(\.isLandscapeWindow, isLandscape)
-             .environment(\.floatingChromeClearance, clearance)
-             .environment(\.miniPlayerFrame, miniPlayerFrame)
-@@ -490,2 +490,13 @@
+@@ -490,2 +490,12 @@
                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-+                // 插件顶部导航：只在「主页」和「我的」显示，悬在导航栏右侧。
-+                .overlay(alignment: .topTrailing) {
-+                    if activeTab == .home || activeTab == .library {
-+                        GeometryReader { proxy in
-+                            AntunesTopNavPill()
-+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-+                                .padding(.top, proxy.safeAreaInsets.top + 6)
-+                                .padding(.trailing, 14)
-+                        }
++                // 插件悬浮小房子（v1.0.5）：独立胶囊，右下角，和播放条对齐；
++                // 点小房子向上弹出图标菜单（我的/主页/搜索/账号切换/设置）。
++                // 只在「主页」/「我的」显示；不跟随播放条显隐，首次打开就有。
++                .overlay(alignment: .bottomTrailing) {
++                    if !isReadingConversation && (activeTab == .home || activeTab == .library) {
++                        AntunesFloatingHomeRoot()
++                            .padding(.trailing, 18)
++                            .padding(.bottom, isLandscape ? landscapeBottomInset : barHeight + 8 + bottomOffset)
 +                    }
 +                }
                  .background {
 @@ -519,3 +519,4 @@
          let hasTrack = player.hasCurrentTrack
-+        // 插件：底栏导航胶囊已移到顶部（AntunesTopNavPill），这里只留歌词条。
++        // 插件：底栏导航胶囊已取消（改走右下角悬浮小房子），这里只留歌词条。
 -        let showsNav = !settings.onlyLibrarySection
 +        let showsNav = !settings.onlyLibrarySection && !AntunesTopNavState.topNavEnabled
          let lyricSlot = lyricsOpen && hasTrack
 @@ -734,3 +734,6 @@
      private func isTabEnabled(_ tab: IOSTab) -> Bool {
 +        // 插件：导航只留「主页」和「我的」，精选/漫游/搜索不在底栏出现
-+        //（搜索仍可从顶部放大镜进入）。
++        //（搜索从小房子菜单进）。
 +        if AntunesTopNavState.topNavEnabled { return tab == .home || tab == .library }
          switch tab {
          case .home: return settings.showHome
-@@ -1770,2 +1770,4 @@
+@@ -817,3 +836,6 @@
+             // 搜索板块被关掉时 /search 路由不存在，改成在「我的」里推一层。
+             libraryPath.appendIfNotCurrent(.search(""))
++            // 插件（v1.0.5）：推完立刻切到「我的」，否则搜索页藏在不可见的
++            // 板块里——主页上点搜索没反应，进了我的才跳出来。
++            selectedTab = .library
+         }
+@@ -1770,2 +1792,4 @@
          .toolbar {
-+            // 插件：工具条已并入顶部导航 AntunesTopNavPill，私信入口移除。
++            // 插件：工具条已取消（设置、账号切换在小房子菜单里），私信入口移除。
 +            if !AntunesTopNavState.topNavEnabled {
              // 两个按钮放进同一个分组，系统才会把它们并排靠在一起；
-@@ -1813,5 +1813,6 @@
+@@ -1813,5 +1835,6 @@
                      .accessibilityLabel("设置")
                  }
              }
 +            }
          }
          .task(id: scenePhase == .active ? account.authenticatedAccountID : nil) {
-@@ -1878,6 +1881,10 @@ struct IOSLibraryView: View {
-     @ViewBuilder
-     private func libraryList(columns: HomeColumn) -> some View {
-         List {
-+            // 插件：滚动收起导航 —— 0 高首行，只报列表顶部的偏移。
-+            AntunesScrollOffsetReporter(tab: .library)
-+                .listRowInsets(EdgeInsets())
-+                .listRowSeparator(.hidden)
-             // Profile / Login header
-             if columns != .right { Section {
-                 SyncedLoginButtons()
-diff --git a/Sources/Kumone/Features/Home/HomeView.swift b/Sources/Kumone/Features/Home/HomeView.swift
---- a/Sources/Kumone/Features/Home/HomeView.swift
-+++ b/Sources/Kumone/Features/Home/HomeView.swift
-@@ -282,7 +282,7 @@ struct HomeView: View {
-             embeddedBody
-         } else if showsMultiPlatformFeed {
-             // 多平台形态：推荐页就是按设置顺序排的块列表，当前平台也是其中一块。
--            ScrollView { HomeFeedBlocksShelf() }
-+            ScrollView { AntunesScrollOffsetReporter(tab: .home); HomeFeedBlocksShelf() }
-                 .navigationTitle("推荐")
-         } else if qqAuth.isLoggedIn && !account.hasAuthCookie {
-             QQHomeView()
-@@ -305,7 +305,7 @@ struct HomeView: View {
-                     landscapeColumn(side: .right, width: geometry.size.width / 2)
-                 }
-             } else {
--                ScrollView { stateBody(geometry.size) }
-+                ScrollView { AntunesScrollOffsetReporter(tab: .home); stateBody(geometry.size) }
-             }
-             #else
-             ScrollView { stateBody(geometry.size) }
-@@ -372,6 +372,7 @@ struct HomeView: View {
-         let gap: CGFloat = 10
-         let featureWidth = max(96, (width - 2 * inset - 2 * gap) / 3)
-         return ScrollView {
-+            AntunesScrollOffsetReporter(tab: .home)
-             loadedBody(cardSize: max(1, (width - 2 * Theme.Layout.contentInset - 32) / 3),
-                        featureCardWidth: featureWidth,
-                        featureGap: gap,

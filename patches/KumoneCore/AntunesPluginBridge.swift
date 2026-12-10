@@ -82,39 +82,37 @@ extension QQAlbumDetailView {
     }
 }
 
-// MARK: - 顶部导航（插件专属，v1.0.2）
+// MARK: - 悬浮小房子导航（插件专属，v1.0.5）
 //
-// 用户要求（v1.0.2）：
-//   * 顶部胶囊不再 5 秒自动收起（小球取消），一直展开；
-//   * 主页 / 我的 从顶部胶囊拿掉，恢复成账号、搜索、设置 3 个图标
-//     （私信按用户之前的要求仍不放回来）；
-//   * 主页 / 我的 二合一成一个按钮，放到播放条最右端（原来播放列表的
-//     位置往后一位，4 个播放按钮整体前移，播放列表按钮保留）；
-//     按一下去主页，再按一下回我的，图标按目标自动切换；
-//   * 图标再大一点：顶部 22pt，播放条里的二合一按钮 22pt。
-//
-//   * 滚动收起（v1.0.3）：向上滑时顶部胶囊自动收起，只留一个搜索
-//     入口（小圆玻璃钮，更淡）；滑回顶部恢复 3 个图标。收起态点搜索
-//     和原来一样进搜索（同一个 openSearch 入口）。
+// 用户要求（v1.0.5，效果图已确认）：
+//   * 右上角的 3 图标顶部胶囊整个去掉（滚动收起也随之取消）；
+//   * 底部右下角放一个独立的悬浮小房子胶囊，和播放条对齐、
+//     但和播放条分开（两个胶囊，中间留空隙）；
+//   * 点小房子向上弹出图标菜单，只有图标、没有文字：
+//     我的 / 主页 / 搜索 / 账号切换 / 设置；
+//   * 播放条里原来的「主页 / 我的」二合一按钮拿掉（它的活
+//     由菜单里的「我的」「主页」接过去），上一首 / 播放 /
+//     下一首 / 播放列表四个按钮一个不少；
+//   * 小房子胶囊不跟播放条显隐：首次打开、没放歌时它也在，
+//     否则第一次打开没法回主页。
 //
 // 实现：
-//   * AntunesTopNavState —— 共享状态：当前 tab、快速切换账号弹窗。
-//     IOSMainWindow 的 selectedTab 与它双向同步（见 TopNav.patch）。
-//     toggleHomeLibrary() 在主页/我的之间切换。
-//   * AntunesTopNavPill —— 顶部导航本身：3 个图标的玻璃胶囊。
-//     挂在 IOSMainWindow.customTabContent 的顶部 overlay 里，
-//     只在 home/library 显示。向上滑收起时只留搜索（小圆钮），
-//     收起/展开由 AntunesTopNavState.isScrolledUp 驱动，
-//     偏移由 AntunesScrollOffsetReporter 上报。
-//   * 播放条里的二合一按钮由 MiniPlayer.patch 加在 IOSMiniPlayerBar
-//     里，读同一个 AntunesTopNavState。
+//   * AntunesTopNavState —— 共享状态：当前 tab、菜单开关、
+//     快速切换账号弹窗。IOSMainWindow 的 selectedTab 与它
+//     双向同步（见 TopNav.patch），菜单里的「我的」「主页」
+//     经 select(_:) 切 tab。
+//   * AntunesFloatingHomeRoot —— 挂在 IOSMainWindow 底部
+//     overlay 里的根视图：点空白处关菜单，菜单在小房子上方。
+//   * AntunesFloatingHomeCapsule —— 只有小房子一个图标的
+//     白色玻璃胶囊；账号切换弹窗挂在它身上。
+//   * AntunesFloatingHomeMenu —— 5 个图标按钮，竖排，无文字。
 
 @MainActor
 final class AntunesTopNavState: ObservableObject {
 
     static let shared = AntunesTopNavState()
 
-    /// 插件打开顶部导航。桥接文件只在插件构建里存在，
+    /// 插件打开悬浮小房子导航。桥接文件只在插件构建里存在，
     /// 所以这里恒为 true；补丁里用它当开关，读起来比硬编码清楚。
     static let topNavEnabled = true
 
@@ -122,38 +120,65 @@ final class AntunesTopNavState: ObservableObject {
 
     @Published var showAccountSwitcher = false
 
-    /// 列表向上滚动时顶部导航收起：只留搜索入口（v1.0.3）。
-    @Published var isScrolledUp = false
-
-    /// 滚动偏移的静止基线：第一次上报时记下，之后只看相对位移。
-    /// 不随 tab 切换重置——切走再回来时列表位置还在，基线不变才准。
-    private var scrollRestOffset: CGFloat?
+    /// 小房子菜单是否弹开。
+    @Published var showHomeMenu = false
 
     func select(_ tab: IOSTab) {
         if selectedTab != tab { selectedTab = tab }
     }
+}
 
-    /// 主页 / 我的 二合一切换：按一下换过去，再按一下换回来。
-    func toggleHomeLibrary() {
-        select(selectedTab == .home ? .library : .home)
+/// 悬浮小房子根视图：菜单弹开时点空白处关闭；菜单在胶囊上方。
+struct AntunesFloatingHomeRoot: View {
+
+    @ObservedObject private var topNav = AntunesTopNavState.shared
+
+    init() {}
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            if topNav.showHomeMenu {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { topNav.showHomeMenu = false }
+            }
+            VStack(alignment: .trailing, spacing: 10) {
+                if topNav.showHomeMenu {
+                    AntunesFloatingHomeMenu()
+                }
+                AntunesFloatingHomeCapsule()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
     }
+}
 
-    /// 内容相对基线上移超过 32pt 收起，回到 8pt 以内再展开。
-    /// 忽略无上报者时的默认值（.greatestFiniteMagnitude）。
-    func updateScrollOffset(_ minY: CGFloat) {
-        guard minY.isFinite, abs(minY) < 10000 else { return }
-        if scrollRestOffset == nil { scrollRestOffset = minY }
-        let rest = scrollRestOffset ?? minY
-        let scrolled = rest - minY
-        if scrolled > 32 {
-            if !isScrolledUp { isScrolledUp = true }
-        } else if scrolled < 8 {
-            if isScrolledUp { isScrolledUp = false }
+/// 只有小房子一个图标的悬浮胶囊：点一下弹出 / 收起图标菜单。
+struct AntunesFloatingHomeCapsule: View {
+
+    @ObservedObject private var topNav = AntunesTopNavState.shared
+
+    init() {}
+
+    var body: some View {
+        Button(action: { topNav.showHomeMenu.toggle() }) {
+            Image(systemName: "house.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 68, height: 48)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("导航菜单")
+        .floatingHomeGlassCapsule()
+        .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 2)
+        .popover(isPresented: $topNav.showAccountSwitcher, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+            AntunesQuickAccountPopover()
         }
     }
 }
 
-struct AntunesTopNavPill: View {
+/// 向上弹出的图标菜单：5 个图标按钮，竖排，没有文字。
+struct AntunesFloatingHomeMenu: View {
 
     @Environment(\.openSearch) private var openSearch
 
@@ -164,96 +189,48 @@ struct AntunesTopNavPill: View {
     init() {}
 
     var body: some View {
-        Group {
-            if topNav.isScrolledUp {
-                // 收起态：只留搜索入口，小圆玻璃钮，比整条胶囊更淡。
-                // 点它和整条胶囊里的搜索按钮走同一个 openSearch()。
-                Button(action: { openSearch() }) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("搜索音乐")
-                .topNavGlassCircle()
-                .shadow(color: .black.opacity(0.06), radius: 6, x: 0, y: 2)
-                .opacity(0.5)
-            } else {
-                HStack(spacing: 8) {
-                    navButton(icon: "person.2", label: "快速切换账号") {
-                        topNav.showAccountSwitcher = true
-                    }
-                    .popover(isPresented: $topNav.showAccountSwitcher, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
-                        AntunesQuickAccountPopover()
-                    }
-
-                    navButton(icon: "magnifyingglass", label: "搜索音乐") {
-                        openSearch()
-                    }
-
-                    navButton(icon: "gearshape", label: "设置") {
-                        presentSettingsSheet()
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .topNavGlassCapsule()
-                .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 2)
-                .opacity(0.85)
+        VStack(spacing: 4) {
+            menuButton(icon: "person.fill", label: "我的") {
+                topNav.showHomeMenu = false
+                topNav.select(.library)
+            }
+            menuButton(icon: "house.fill", label: "主页") {
+                topNav.showHomeMenu = false
+                topNav.select(.home)
+            }
+            menuButton(icon: "magnifyingglass", label: "搜索") {
+                topNav.showHomeMenu = false
+                openSearch()
+            }
+            menuButton(icon: "person.2.fill", label: "账号切换") {
+                topNav.showHomeMenu = false
+                topNav.showAccountSwitcher = true
+            }
+            menuButton(icon: "gearshape", label: "设置") {
+                topNav.showHomeMenu = false
+                presentSettingsSheet()
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: topNav.isScrolledUp)
+        .padding(8)
+        .floatingHomeGlassCard()
+        .shadow(color: .black.opacity(0.10), radius: 10, x: 0, y: 4)
     }
 
-    private func navButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
+    private func menuButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Theme.accent)
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 }
 
-/// 滚动偏移上报：列表顶部在 "AntunesScrollSpace" 里的 minY。
-/// 多个上报者同时存在时取最小值（滚得最远的那一栏说了算）；
-/// 没有上报者时是默认值 .greatestFiniteMagnitude，由
-/// updateScrollOffset(_:) 忽略掉。
-struct AntunesScrollOffsetKey: PreferenceKey {
-    static var defaultValue: CGFloat = .greatestFiniteMagnitude
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = min(value, nextValue())
-    }
-}
-
-/// 放在纵向 ScrollView / List 内容的最顶部（0 高），上报内容顶部
-/// 在 "AntunesScrollSpace" 坐标系里的 minY；内容上滑时变小。
-/// 只在自己所属的 tab 选中时挂载，避免藏起来的页面（切走后不卸载，
-/// 只是 opacity 0）用旧偏移干扰当前页。
-struct AntunesScrollOffsetReporter: View {
-    let tab: IOSTab
-
-    @ObservedObject private var topNav = AntunesTopNavState.shared
-
-    var body: some View {
-        if topNav.selectedTab == tab {
-            GeometryReader { proxy in
-                Color.clear.preference(
-                    key: AntunesScrollOffsetKey.self,
-                    value: proxy.frame(in: .named("AntunesScrollSpace")).minY
-                )
-            }
-            .frame(height: 0)
-        }
-    }
-}
-
 private extension View {
     @ViewBuilder
-    func topNavGlassCapsule() -> some View {
+    func floatingHomeGlassCapsule() -> some View {
         if #available(iOS 26.0, *) {
             self.glassEffect(.regular, in: Capsule())
         } else {
@@ -264,13 +241,13 @@ private extension View {
     }
 
     @ViewBuilder
-    func topNavGlassCircle() -> some View {
+    func floatingHomeGlassCard() -> some View {
         if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: Circle())
+            self.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         } else {
             self
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.15), lineWidth: 0.5))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.18), lineWidth: 0.5))
         }
     }
 }
