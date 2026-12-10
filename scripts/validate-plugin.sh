@@ -13,7 +13,7 @@ unzip -q "$PLUGIN" -d "$TMP"
 python3 - "$TMP/manifest.json" <<'PY'
 import json, sys
 m = json.load(open(sys.argv[1]))
-need = {"id": "antunes", "name": "Antunes", "apiVersion": 1,
+need = {"id": "antunes", "name": "imusic", "apiVersion": 1,
         "entryClass": "AntunesPluginEntry",
         "binaryPath": "AntunesPlugin.framework/AntunesPlugin"}
 for k, v in need.items():
