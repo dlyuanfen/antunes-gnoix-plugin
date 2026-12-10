@@ -82,37 +82,37 @@ extension QQAlbumDetailView {
     }
 }
 
-// MARK: - 悬浮小房子导航（插件专属，v1.0.5）
+// MARK: - 顶部导航（插件专属，v1.0.2）
 //
-// 用户要求（v1.0.5，效果图已确认）：
-//   * 右上角的 3 图标顶部胶囊整个去掉（滚动收起也随之取消）；
-//   * 底部右下角放一个独立的悬浮小房子胶囊，和播放条对齐、
-//     但和播放条分开（两个胶囊，中间留空隙）；
-//   * 点小房子向上弹出图标菜单，只有图标、没有文字：
-//     我的 / 主页 / 搜索 / 账号切换 / 设置；
-//   * 播放条里原来的「主页 / 我的」二合一按钮拿掉（它的活
-//     由菜单里的「我的」「主页」接过去），上一首 / 播放 /
-//     下一首 / 播放列表四个按钮一个不少；
-//   * 小房子胶囊不跟播放条显隐：首次打开、没放歌时它也在，
-//     否则第一次打开没法回主页。
+// 用户要求（v1.0.2）：
+//   * 顶部胶囊不再 5 秒自动收起（小球取消），一直展开；
+//   * 主页 / 我的 从顶部胶囊拿掉，恢复成账号、搜索、设置 3 个图标
+//     （私信按用户之前的要求仍不放回来）；
+//   * 主页 / 我的 二合一成一个按钮，放到播放条最右端（原来播放列表的
+//     位置往后一位，4 个播放按钮整体前移，播放列表按钮保留）；
+//     按一下去主页，再按一下回我的，图标按目标自动切换；
+//   * 图标再大一点：顶部 22pt，播放条里的二合一按钮 22pt。
 //
 // 实现：
-//   * AntunesTopNavState —— 共享状态：当前 tab、菜单开关、
-//     快速切换账号弹窗。IOSMainWindow 的 selectedTab 与它
-//     双向同步（见 TopNav.patch），菜单里的「我的」「主页」
-//     经 select(_:) 切 tab。
-//   * AntunesFloatingHomeRoot —— 挂在 IOSMainWindow 底部
-//     overlay 里的根视图：点空白处关菜单，菜单在小房子上方。
-//   * AntunesFloatingHomeCapsule —— 只有小房子一个图标的
-//     白色玻璃胶囊；账号切换弹窗挂在它身上。
-//   * AntunesFloatingHomeMenu —— 5 个图标按钮，竖排，无文字。
+//   * AntunesTopNavState —— 共享状态：当前 tab、快速切换账号弹窗。
+//     IOSMainWindow 的 selectedTab 与它双向同步（见 TopNav.patch）。
+//     toggleHomeLibrary() 在主页/我的之间切换。
+//   * AntunesTopNavPill —— 顶部导航本身：3 个图标的玻璃胶囊。
+//     挂在 IOSMainWindow.customTabContent 的顶部 overlay 里，
+//     只在 home/library 显示。
+//   * 播放条里的二合一按钮由 MiniPlayer.patch 加在 IOSMiniPlayerBar
+//     里，读同一个 AntunesTopNavState。
+//   * v1.0.8：二合一按钮从播放条里挪到右下角悬浮小房子胶囊
+//     （AntunesFloatingHomeCapsule，点一下切主页/我的，不弹菜单）；
+//     顶部胶囊上移 60pt，贴到状态栏下面；播放条缩短（MiniPlayer.patch）。
+//     账号切换仍在顶部胶囊的人形按钮上，不挂在小房子上。
 
 @MainActor
 final class AntunesTopNavState: ObservableObject {
 
     static let shared = AntunesTopNavState()
 
-    /// 插件打开悬浮小房子导航。桥接文件只在插件构建里存在，
+    /// 插件打开顶部导航。桥接文件只在插件构建里存在，
     /// 所以这里恒为 true；补丁里用它当开关，读起来比硬编码清楚。
     static let topNavEnabled = true
 
@@ -120,68 +120,17 @@ final class AntunesTopNavState: ObservableObject {
 
     @Published var showAccountSwitcher = false
 
-    /// 小房子菜单是否弹开。
-    @Published var showHomeMenu = false
-
     func select(_ tab: IOSTab) {
         if selectedTab != tab { selectedTab = tab }
     }
-}
 
-/// 悬浮小房子根视图：菜单弹开时点空白处关闭；菜单在胶囊上方。
-struct AntunesFloatingHomeRoot: View {
-
-    @ObservedObject private var topNav = AntunesTopNavState.shared
-
-    init() {}
-
-    var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            if topNav.showHomeMenu {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture { topNav.showHomeMenu = false }
-            }
-            VStack(alignment: .trailing, spacing: 10) {
-                if topNav.showHomeMenu {
-                    AntunesFloatingHomeMenu()
-                }
-                AntunesFloatingHomeCapsule()
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+    /// 主页 / 我的 二合一切换：按一下换过去，再按一下换回来。
+    func toggleHomeLibrary() {
+        select(selectedTab == .home ? .library : .home)
     }
 }
 
-/// 只有小房子一个图标的悬浮胶囊：点一下弹出 / 收起图标菜单。
-struct AntunesFloatingHomeCapsule: View {
-
-    @ObservedObject private var topNav = AntunesTopNavState.shared
-
-    init() {}
-
-    var body: some View {
-        Button(action: { topNav.showHomeMenu.toggle() }) {
-            Image(systemName: "house.fill")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 68, height: 48)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("导航菜单")
-        .floatingHomeGlassCapsule()
-        .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 2)
-        // 插件（v1.0.6）：账号弹窗向上弹（arrowEdge: .bottom），
-        // 挂在屏幕底部的胶囊上、向下开会冲出屏幕底边——用户的第 3 个
-        // 账号就是这样被藏在屏幕外面的。向上弹后上面地方够大，全露出来。
-        .popover(isPresented: $topNav.showAccountSwitcher, attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
-            AntunesQuickAccountPopover()
-        }
-    }
-}
-
-/// 向上弹出的图标菜单：5 个图标按钮，竖排，没有文字。
-struct AntunesFloatingHomeMenu: View {
+struct AntunesTopNavPill: View {
 
     @Environment(\.openSearch) private var openSearch
 
@@ -192,42 +141,73 @@ struct AntunesFloatingHomeMenu: View {
     init() {}
 
     var body: some View {
-        VStack(spacing: 4) {
-            menuButton(icon: "person.fill", label: "我的") {
-                topNav.showHomeMenu = false
-                topNav.select(.library)
-            }
-            menuButton(icon: "house.fill", label: "主页") {
-                topNav.showHomeMenu = false
-                topNav.select(.home)
-            }
-            menuButton(icon: "magnifyingglass", label: "搜索") {
-                topNav.showHomeMenu = false
-                openSearch()
-            }
-            menuButton(icon: "person.2.fill", label: "账号切换") {
-                topNav.showHomeMenu = false
+        HStack(spacing: 8) {
+            navButton(icon: "person.2", label: "快速切换账号") {
                 topNav.showAccountSwitcher = true
             }
-            menuButton(icon: "gearshape", label: "设置") {
-                topNav.showHomeMenu = false
+            .popover(isPresented: $topNav.showAccountSwitcher, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+                AntunesQuickAccountPopover()
+            }
+
+            navButton(icon: "magnifyingglass", label: "搜索音乐") {
+                openSearch()
+            }
+
+            navButton(icon: "gearshape", label: "设置") {
                 presentSettingsSheet()
             }
         }
-        .padding(8)
-        .floatingHomeGlassCard()
-        .shadow(color: .black.opacity(0.10), radius: 10, x: 0, y: 4)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .topNavGlassCapsule()
+        .shadow(color: .black.opacity(0.12), radius: 8, x: 0, y: 2)
     }
 
-    private func menuButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
+    private func navButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(Theme.accent)
-                .frame(width: 44, height: 44)
+                .frame(width: 40, height: 40)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func topNavGlassCapsule() -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular, in: Capsule())
+        } else {
+            self
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 0.5))
+        }
+    }
+}
+
+/// 只有小房子一个图标的悬浮胶囊（v1.0.8）：点一下在「主页」/「我的」之间
+/// 切换——1.0.2 的二合一行为，从播放条里挪到这里。不弹菜单；账号切换
+/// 仍在顶部胶囊的人形按钮上（1.0.2 的做法）。
+struct AntunesFloatingHomeCapsule: View {
+
+    @ObservedObject private var topNav = AntunesTopNavState.shared
+
+    init() {}
+
+    var body: some View {
+        Button(action: { topNav.toggleHomeLibrary() }) {
+            Image(systemName: "house.fill")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.accent)
+                .frame(width: 68, height: 48)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(topNav.selectedTab == .home ? "我的" : "主页")
+        .floatingHomeGlassCapsule()
+        .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 2)
     }
 }
 
@@ -241,80 +221,6 @@ private extension View {
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.5))
         }
-    }
-
-    @ViewBuilder
-    func floatingHomeGlassCard() -> some View {
-        if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        } else {
-            self
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.18), lineWidth: 0.5))
-        }
-    }
-}
-
-// MARK: - 主页顶部歌词胶囊（v1.0.6）
-//
-// 用户要求：主页大标题「推荐」去掉，空出来的顶栏放一个歌词胶囊，
-// 显示当前唱的这句（黑字）和下一句（灰字），跟着歌走；
-// 没放歌、或这首歌没有歌词时不显示；点一下进已有的完整播放页。
-//
-// 数据（上游现成的，不用新造）：
-//   * PlayerService.lyrics（ParsedLyrics，整首歌词，@Published，
-//     PlayerServiceIOS.swift:191，bridge 在 KumoneCore 模块内可读）；
-//   * PlayerService.lyricsCursor.activeIndex（当前行下标，@Published，
-//     LyricsCursor，播放进度计时器每帧更新，PlayerServiceIOS.swift:164）；
-//   * ParsedLyrics.lines / LyricLine.text（LyricsParser.swift）。
-// 完整播放页就是 player.showNowPlaying = true 打开的 NowPlayingView
-//（本来就带歌词页，IOSMainWindow.swift:209 全屏 cover），不另造播放器。
-
-struct AntunesHomeLyricsCapsule: View {
-
-    @ObservedObject private var player = PlayerService.shared
-    @ObservedObject private var cursor = PlayerService.shared.lyricsCursor
-
-    init() {}
-
-    var body: some View {
-        if let pair = lyricPair {
-            Button(action: { player.showNowPlaying = true }) {
-                VStack(spacing: 6) {
-                    Text(pair.current)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    Text(pair.next)
-                        .font(.system(size: 15))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-            }
-            .buttonStyle(.plain)
-            .floatingHomeGlassCapsule()
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .accessibilityLabel("歌词，打开正在播放")
-        }
-    }
-
-    /// 当前行 + 下一行（都跳过空行，纯音乐间奏不占一行）。
-    /// 缺任一条件时返回 nil，胶囊不显示。
-    private var lyricPair: (current: String, next: String)? {
-        guard player.currentTrack != nil,
-              let lyrics = player.lyrics,
-              !lyrics.lines.isEmpty else { return nil }
-        let lines = lyrics.lines
-        let start = cursor.activeIndex ?? 0
-        guard lines.indices.contains(start) else { return nil }
-        // 还没唱到第一句时（activeIndex 为 nil），从第一句开始显示。
-        guard let currentIdx = lines[start...].firstIndex(where: { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }) else { return nil }
-        // 最后一句没有下一句时，第二行留空，胶囊不突然消失。
-        let nextIdx = lines[(currentIdx + 1)...].firstIndex(where: { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty })
-        return (lines[currentIdx].text, nextIdx.map { lines[$0].text } ?? "")
     }
 }
 
@@ -342,54 +248,47 @@ struct AntunesQuickAccountPopover: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
             } else {
-                // 插件（v1.0.6）：账号多了能上下滑着看（上限 320pt，约 6 个账号），
-                // 再多也不会被弹窗底边裁掉；三个来源的账号全列出来，不筛选、不截断。
-                ScrollView {
-                    VStack(spacing: 2) {
-                        ForEach(quickAccountItems) { item in
-                            Button(action: item.onSelect) {
-                                HStack(spacing: 10) {
-                                    if let avatarURL = item.avatarURL {
-                                        CachedAsyncImage(url: avatarURL, animated: false)
-                                            .frame(width: 30, height: 30)
-                                            .clipShape(Circle())
-                                    } else {
-                                        Image(systemName: "person.crop.circle.fill")
-                                            .resizable()
-                                            .scaledToFit()
-                                            .frame(width: 30, height: 30)
-                                            .foregroundStyle(.secondary)
-                                    }
-
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(item.nickname)
-                                            .font(.system(size: 14, weight: .semibold))
-                                            .foregroundStyle(.primary)
-                                            .lineLimit(1)
-                                        Text(item.platformLabel)
-                                            .font(.system(size: 11))
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                    }
-
-                                    Spacer(minLength: 4)
-
-                                    if item.isActive {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundStyle(Theme.accent)
-                                    }
-                                }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 9)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                ForEach(quickAccountItems) { item in
+                    Button(action: item.onSelect) {
+                        HStack(spacing: 10) {
+                            if let avatarURL = item.avatarURL {
+                                CachedAsyncImage(url: avatarURL, animated: false)
+                                    .frame(width: 30, height: 30)
+                                    .clipShape(Circle())
+                            } else {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 30, height: 30)
+                                    .foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.nickname)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                Text(item.platformLabel)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+
+                            Spacer(minLength: 4)
+
+                            if item.isActive {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundStyle(Theme.accent)
+                            }
                         }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
+                    .buttonStyle(.plain)
                 }
-                .frame(maxHeight: 320)
             }
         }
         .padding(6)

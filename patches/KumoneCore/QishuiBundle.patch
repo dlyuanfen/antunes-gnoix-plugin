@@ -21,34 +21,3 @@ diff --git a/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift b/Sou
              Bundle.main.url(forResource: name, withExtension: "js", subdirectory: "QishuiVerificationAssets"),
              Bundle.main.url(forResource: name, withExtension: "js"),
              Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:))?.url(forResource: name, withExtension: "js", subdirectory: "QishuiVerificationAssets"),
-diff --git a/Sources/Kumone/Features/Pages/ListeningModeCard.swift b/Sources/Kumone/Features/Pages/ListeningModeCard.swift
---- a/Sources/Kumone/Features/Pages/ListeningModeCard.swift
-+++ b/Sources/Kumone/Features/Pages/ListeningModeCard.swift
-@@ -203,8 +203,15 @@
- /// Mode icons bundled from Qishui.
- enum ListeningModeIcons {
-     private static var resourceURLs: [URL] {
-+        // Plugin build: see QishuiPassportSession.bundledScript — Bundle.module
-+        // fatalErrors when Kumone_KumoneCore.bundle is missing, so never touch
-+        // it. The icons are copied into the plugin repo (Resources/QishuiModeIcons)
-+        // and declared as AntunesPlugin target resources; look them up in the
-+        // framework bundle instead, and return [] (icons missing, no crash) when
-+        // they are nowhere to be found.
-+        let frameworkBundle = Bundle(for: QishuiPassportSession.self)
-         let candidates: [Bundle?] = [
--            Bundle.module,
-+            frameworkBundle,
-             Bundle.main,
-             Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:)),
-         ]
-@@ -213,6 +220,10 @@
-                 return urls
-             }
-         }
-+        // Folder resources may land flat at the framework root instead.
-+        if let urls = frameworkBundle.urls(forResourcesWithExtension: "png", subdirectory: nil), !urls.isEmpty {
-+            return urls
-+        }
-         return []
-     }
- 

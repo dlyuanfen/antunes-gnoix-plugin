@@ -1,20 +1,7 @@
 diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/Core/Storage/SettingsManager.swift
 --- a/Sources/Kumone/Core/Storage/SettingsManager.swift
 +++ b/Sources/Kumone/Core/Storage/SettingsManager.swift
-@@ -699,11 +699,20 @@
-     // MARK: - Per-Account Section Management Persistence
-     private var activeSectionAccountKey: String = ""
-     private var isApplyingSectionSnapshot = false
-+    /// 待应用的板块快照（+目标账号 key）：syncSectionSettings 只记下它，不立即
-+    /// 翻转 @Published 开关；等登录 sheet 完全收起（或无 sheet 时短延迟）后再
-+    /// 应用。v1.0.2 只用 bare Task 推迟一轮 runloop，实际在 refreshLibrary 的
-+    /// 网络等待期间就执行了，仍在 sheet 打开的窗口内，汽水第二次登录照样闪退。
-+    private var pendingSectionSnapshot: (snap: [String: Any], key: String)?
-+    /// 待定快照的调度任务：重复调度时取消前一个，避免旧快照晚到覆盖新账号。
-+    private var pendingSectionSnapshotApplyTask: Task<Void, Never>?
-+    /// 登录 sheet 是否正开着（LoginSheet.onAppear/onDisappear 维护）。
-+    private var isLoginSheetPresented = false
-     private var sectionDefaultsObserver: NSObjectProtocol?
+@@ -551,7 +551,7 @@
      private static let accountSectionsKey = "settings.accountSections.v1"
      private static let lastActiveSectionAccountKey = "settings.lastActiveSectionAccountKey.v1"
      private static let sectionUserDefaultsKeys: [String] = [
@@ -23,80 +10,44 @@ diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/
          "tabBarShowsLabels", "librarySearchButton",
          "libraryOrder", "libraryShowsCreatedPlaylists", "libraryShowsCollectedPlaylists",
          "libraryShowsLiked", "libraryShowsDaily", "libraryShowsRecents", "libraryShowsRank",
-@@ -849,11 +858,11 @@
+@@ -687,11 +687,11 @@
              if isColdStartSameAccount {
                  all[target] = currentSectionSnapshot()
              } else if let saved = all[target] {
 -                applySectionSnapshot(saved)
-+                storePendingSectionSnapshot(saved, forAccountKey: target)
++                applySectionSnapshotDeferred(saved, forAccountKey: target)
              } else {
                  let crossPlatform = !previous.isEmpty && previous.prefix(3) != target.prefix(3)
                  let initial = crossPlatform ? defaultSectionSnapshot() : currentSectionSnapshot()
 -                if crossPlatform { applySectionSnapshot(initial) }
-+                if crossPlatform { storePendingSectionSnapshot(initial, forAccountKey: target) }
++                if crossPlatform { applySectionSnapshotDeferred(initial, forAccountKey: target) }
                  all[target] = initial
              }
          }
-@@ -863,6 +872,55 @@
+@@ -700,6 +700,19 @@
+         defaults.set(all, forKey: Self.accountSectionsKey)
          if !target.isEmpty {
              defaults.set(target, forKey: Self.lastActiveSectionAccountKey)
-         }
-+    }
-+
-+    /// 登录 sheet 打开时由 LoginSheet.onAppear 调用：此后 syncSectionSettings
-+    /// 只记下待应用快照，不立即应用，等 sheet 收起后再说。
-+    func noteLoginSheetPresented() {
-+        isLoginSheetPresented = true
-+    }
-+
-+    /// 登录 sheet 收起时由 LoginSheet.onDisappear 调用：sheet 收起动画约 0.35s，
-+    /// 0.8s 后再应用待定快照，确保六个板块开关的批量翻转落在收起动画完全
-+    /// 结束之后。无待定快照时什么都不做。
-+    func noteLoginSheetDismissed() {
-+        isLoginSheetPresented = false
-+        guard pendingSectionSnapshot != nil else { return }
-+        schedulePendingSectionSnapshotApply(after: 0.8)
-+    }
-+
-+    /// 记下待应用的板块快照，不立即翻转 @Published 开关。应用时机：
-+    /// - 登录 sheet 正开着：等 sheet 收起（LoginSheet.onDisappear →
-+    ///   noteLoginSheetDismissed，0.8s 后应用）；
-+    /// - 否则（设置里直接切换/退出账号等无 sheet 路径）：0.5s 后应用，仍把
-+    ///   翻转错开当前这次账号切换的状态更新周期。
-+    /// 待定快照只保留最新的一份；重复调度会取消之前那个。
-+    private func storePendingSectionSnapshot(_ snap: [String: Any], forAccountKey key: String) {
-+        pendingSectionSnapshot = (snap, key)
-+        guard !isLoginSheetPresented else { return }
-+        schedulePendingSectionSnapshotApply(after: 0.5)
-+    }
-+
-+    private func schedulePendingSectionSnapshotApply(after delay: TimeInterval) {
-+        pendingSectionSnapshotApplyTask?.cancel()
-+        pendingSectionSnapshotApplyTask = Task { @MainActor in
-+            try? await Task.sleep(for: .seconds(delay))
-+            guard !Task.isCancelled else { return }
-+            // 0.8s 内用户又打开了登录 sheet：不等了也不丢弃，等这次 sheet
-+            // 收起时 noteLoginSheetDismissed 会重新调度。
-+            guard !self.isLoginSheetPresented else { return }
-+            self.applyPendingSectionSnapshot()
 +        }
 +    }
 +
-+    /// 取出待定快照并恰好应用一次：只在目标账号仍是当前账号时应用，否则丢弃。
-+    /// 连续切换账号时旧快照不会覆盖新账号；快照数据本身已在
-+    /// syncSectionSettings 里同步写进 UserDefaults，只差这一次翻转。
-+    private func applyPendingSectionSnapshot() {
-+        guard let pending = pendingSectionSnapshot else { return }
-+        pendingSectionSnapshot = nil
-+        guard activeSectionAccountKey == pending.key else { return }
-+        applySectionSnapshot(pending.snap)
++    /// 把板块快照的应用推迟到下一个主线程轮次：登录成功 / 切换账号的同一轮
++    /// runloop 里登录 sheet 正在收起、页面分支正在重建，此时批量改
++    /// showHome / showExplore / showFM / showSearch / showLibrary 等
++    /// @Published 会让 SwiftUI 在视图更新中途重建分支而闪退；下一轮再应用，
++    /// 最终状态不变。只在目标账号仍是当前账号时才应用，避免连续切换时
++    /// 旧快照覆盖新账号的设置。
++    private func applySectionSnapshotDeferred(_ snap: [String: Any], forAccountKey key: String) {
++        Task { @MainActor in
++            guard self.activeSectionAccountKey == key else { return }
++            self.applySectionSnapshot(snap)
+         }
      }
  
-     @Published var soundEffectPreset: SoundEffectPreset {
 diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
 --- a/Sources/Kumone/Features/Pages/SettingsView.swift
 +++ b/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -61,8 +61,6 @@
+@@ -60,8 +60,6 @@
      #endif
      @AppStorage("tabBarShowsLabels") private var showsTabBarLabels = false
      @AppStorage("librarySearchButton") private var librarySearchButton = true
@@ -105,22 +56,20 @@ diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/F
      @AppStorage("tabOrder") private var tabOrder = "home,explore,fm,search,library"
      @AppStorage("startTab") private var startTab = "library"
      @AppStorage(HomeFeed.hiddenSectionsKey) private var hiddenHomeSections = ""
-@@ -792,13 +790,7 @@
-                     }
-                 }
-                 #if os(iOS)
--                // 与安卓「外观」分组同一顺序：底栏歌词 → 对齐 → 底栏文字 → 我的页搜索按钮。
--                Toggle("底栏歌词", isOn: $bottomBarLyrics)
--                Picker("底栏歌词对齐", selection: $lyricBarAlignment) {
--                    Text("居左").tag("left")
--                    Text("居中").tag("center")
--                    Text("居右").tag("right")
--                }
-+                // 与安卓「外观」分组同一顺序：底栏文字 → 我的页搜索按钮。
-                 Toggle("底栏文字", isOn: $showsTabBarLabels)
-                 Toggle("我的页搜索按钮", isOn: $librarySearchButton)
-                 #endif
-@@ -1150,7 +1142,7 @@
+@@ -459,12 +457,6 @@
+             #if os(iOS)
+             Section("板块管理") {
+                 DisclosureGroup("主页板块") {
+-                    Toggle("底栏歌词", isOn: $bottomBarLyrics)
+-                    Picker("底栏歌词对齐", selection: $lyricBarAlignment) {
+-                        Text("居左").tag("left")
+-                        Text("居中").tag("center")
+-                        Text("居右").tag("right")
+-                    }
+                     Toggle("底栏文字", isOn: $showsTabBarLabels)
+                     Toggle("我的页搜索按钮", isOn: $librarySearchButton)
+                     Picker("冷启动板块", selection: $startTab) {
+@@ -845,7 +837,7 @@
                      HStack {
                          Text("关于")
                          Spacer()

@@ -1,9 +1,9 @@
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -408,13 +408,16 @@
-                 ? max(240, size.width * 0.46 - 18)
-                 : min(316, max(256, (size.width - 36) * 0.36))
+@@ -377,13 +377,16 @@
+                 : AnyLayout(VStackLayout(spacing: 8))
+             let playerWidth = min(316, max(256, (size.width - 36) * 0.36))
              let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
 -            let bottomOffset: CGFloat = -14
 +            let bottomOffset: CGFloat = -59
@@ -21,7 +21,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                      ? chromeHeight + (isLandscape ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
                      : Theme.Layout.scrollBreathingMargin)
  
-@@ -447,12 +450,16 @@
+@@ -416,12 +419,16 @@
                  Group {
                  if !isReadingConversation {
                  layout {
@@ -39,7 +39,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                              // 把播放条中线报给详情页，横屏封面据此决定高度。
                              .background {
                                  GeometryReader { proxy in
-@@ -1165,7 +1172,10 @@
+@@ -1130,7 +1137,11 @@
      }
  
      private var content: some View {
@@ -47,11 +47,12 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +        // 插件（v1.0.6）：条子缩短后内容等比缩小（约 0.78x）：按钮 40→31pt、
 +        // 封面 32→25pt、字号同步缩小；按钮高度保持 40pt，条子仍是 48pt 高，
 +        // 底边继续和小房子胶囊对齐。歌名改走上游 MarqueeText（见 trackSummary）。
++        // 二合一主页/我的按钮已从这里挪到右下角小房子胶囊（见桥文件）。
 +        HStack(spacing: 2) {
              summarySlot
                  .accessibilityIdentifier("mini-player-now-playing")
  
-@@ -1174,43 +1184,46 @@
+@@ -1139,43 +1150,46 @@
                  // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
                  Button(action: player.isFMMode ? player.fmTrash : player.previous) {
                      Image(systemName: player.isFMMode ? "trash" : "backward.fill")
@@ -106,7 +107,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1218,8 +1231,8 @@
+@@ -1183,8 +1197,8 @@
                  .accessibilityIdentifier("mini-player-queue")
              }
          }
@@ -117,7 +118,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
          .padding(.vertical, 4)
          .frame(maxWidth: .infinity)
      }
-@@ -1235,7 +1248,7 @@
+@@ -1200,7 +1214,7 @@
      }
  
      private func trackSummary(for track: Track?) -> some View {
@@ -126,7 +127,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
              CachedAsyncImage(url: track?.album.picUrl?.resizedImageURL(128))
                  .frame(
                      width: artworkSize,
-@@ -1245,10 +1258,10 @@
+@@ -1210,10 +1224,10 @@
                  .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
  
              VStack(alignment: .leading, spacing: metadataSpacing) {
@@ -141,7 +142,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  
                  Text(track?.artistNames ?? "")
                      .font(artistFont)
-@@ -1263,19 +1276,21 @@
+@@ -1228,19 +1242,21 @@
      }
  
      private var artworkSize: CGFloat {

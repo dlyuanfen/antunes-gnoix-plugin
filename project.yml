@@ -93,7 +93,7 @@ targets:
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: AntunesPlugin
         CFBundlePackageType: FMWK
-        CFBundleShortVersionString: "1.0.7"
+        CFBundleShortVersionString: "1.0.8"
         CFBundleSupportedPlatforms:
           - iPhoneOS
         CFBundleVersion: "1"
@@ -134,6 +134,4 @@ targets:
       # KumoneAudioDSP 不写在这里：它是 KumoneCore 内部的 target，
       # 不是 Antunes 包的 product，写了 xcodebuild 会报 Missing package product。
       # KumoneCore 自己的 target 依赖会把它一起链进来。
-      # 注意：上面 resources 里的汽水资源不要删——KumoneCore 的资源不会随
-      # SwiftPM 包自己嵌进 framework（见 QishuiBundle.patch），删了汽水
-      # 登录验证和听歌模式图标就找不到文件。
+    # KumoneCore 的资源（汽水验证图等）由 SwiftPM 包自己带，不用这里再抄。
