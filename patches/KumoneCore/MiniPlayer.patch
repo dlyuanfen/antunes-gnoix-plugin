@@ -1,11 +1,12 @@
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -377,13 +377,16 @@
-                 : AnyLayout(VStackLayout(spacing: 8))
-             let playerWidth = min(316, max(256, (size.width - 36) * 0.36))
+@@ -410,10 +410,16 @@
              let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
 -            let bottomOffset: CGFloat = -14
++            // 插件：-59 把竖屏整组 chrome 下移 45pt，让播放条底边落到安全区底边上 13pt，
++            // 与右下角小房子胶囊底边对齐（胶囊底边 = barHeight + 8 + bottomOffset）。
++            // 前提是 TopNav 补丁已把底栏导航槽位清空——单用本补丁会把底栏推出屏幕外。
 +            let bottomOffset: CGFloat = -59
              let landscapeBottomInset: CGFloat = 20
 -            let chromeHeight = barHeight + (!horizontal && player.hasCurrentTrack
@@ -20,9 +21,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                : (showsPlayerBar || !settings.onlyLibrarySection
                      ? chromeHeight + (isLandscape ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
                      : Theme.Layout.scrollBreathingMargin)
- 
-@@ -416,12 +419,16 @@
-                 Group {
+@@ -448,11 +448,15 @@
                  if !isReadingConversation {
                  layout {
 -                    if player.hasCurrentTrack {
@@ -39,7 +38,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                              // 把播放条中线报给详情页，横屏封面据此决定高度。
                              .background {
                                  GeometryReader { proxy in
-@@ -1130,7 +1137,11 @@
+@@ -1165,8 +1165,12 @@
      }
  
      private var content: some View {
@@ -52,7 +51,9 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
              summarySlot
                  .accessibilityIdentifier("mini-player-now-playing")
  
-@@ -1139,43 +1150,46 @@
+ 
+@@ -1173,47 +1173,50 @@
+             if !presentation.isInline {
                  // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
                  Button(action: player.isFMMode ? player.fmTrash : player.previous) {
                      Image(systemName: player.isFMMode ? "trash" : "backward.fill")
@@ -107,9 +108,10 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1183,8 +1197,8 @@
+                 .accessibilityLabel("播放列表")
                  .accessibilityIdentifier("mini-player-queue")
              }
+@@ -1220,6 +1220,6 @@
          }
 -        .padding(.leading, 12)
 -        .padding(.trailing, 6)
@@ -118,18 +120,13 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
          .padding(.vertical, 4)
          .frame(maxWidth: .infinity)
      }
-@@ -1200,7 +1214,7 @@
-     }
- 
+@@ -1237,4 +1237,4 @@
      private func trackSummary(for track: Track?) -> some View {
 -        HStack(alignment: .top, spacing: 8) {
 +        HStack(alignment: .top, spacing: 6) {
              CachedAsyncImage(url: track?.album.picUrl?.resizedImageURL(128))
                  .frame(
-                     width: artworkSize,
-@@ -1210,10 +1224,10 @@
-                 .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
- 
+@@ -1247,7 +1247,7 @@
              VStack(alignment: .leading, spacing: metadataSpacing) {
 -                Text(track?.name ?? "")
 -                    .font(titleFont)
@@ -141,10 +138,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                    .frame(height: 13)
  
                  Text(track?.artistNames ?? "")
-                     .font(artistFont)
-@@ -1228,19 +1242,21 @@
-     }
- 
+@@ -1265,15 +1265,17 @@
      private var artworkSize: CGFloat {
 -        presentation.isInline ? 28 : 32
 +        presentation.isInline ? 28 : 25
@@ -166,5 +160,3 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 -        presentation.isInline ? 2 : 3
 +        presentation.isInline ? 2 : 2
      }
- 
-     private var nowPlayingAccessibilityLabel: String {

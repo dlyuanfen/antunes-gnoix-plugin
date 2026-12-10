@@ -1,3 +1,5 @@
+diff --git a/Sources/Kumone/Core/Storage/KumonePaths.swift b/Sources/Kumone/Core/Storage/KumonePaths.swift
+index 2698599..b5d190c 100644
 --- a/Sources/Kumone/Core/Storage/KumonePaths.swift
 +++ b/Sources/Kumone/Core/Storage/KumonePaths.swift
 @@ -1,7 +1,16 @@

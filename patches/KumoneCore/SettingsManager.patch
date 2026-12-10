@@ -1,7 +1,8 @@
 diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/Core/Storage/SettingsManager.swift
+index ba28c9c..ae343ea 100644
 --- a/Sources/Kumone/Core/Storage/SettingsManager.swift
 +++ b/Sources/Kumone/Core/Storage/SettingsManager.swift
-@@ -551,7 +551,7 @@
+@@ -703,7 +703,7 @@ final class SettingsManager: ObservableObject {
      private static let accountSectionsKey = "settings.accountSections.v1"
      private static let lastActiveSectionAccountKey = "settings.lastActiveSectionAccountKey.v1"
      private static let sectionUserDefaultsKeys: [String] = [
@@ -10,7 +11,7 @@ diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/
          "tabBarShowsLabels", "librarySearchButton",
          "libraryOrder", "libraryShowsCreatedPlaylists", "libraryShowsCollectedPlaylists",
          "libraryShowsLiked", "libraryShowsDaily", "libraryShowsRecents", "libraryShowsRank",
-@@ -687,11 +687,11 @@
+@@ -849,11 +849,11 @@ final class SettingsManager: ObservableObject {
              if isColdStartSameAccount {
                  all[target] = currentSectionSnapshot()
              } else if let saved = all[target] {
@@ -24,13 +25,10 @@ diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/
                  all[target] = initial
              }
          }
-@@ -700,6 +700,19 @@
-         defaults.set(all, forKey: Self.accountSectionsKey)
-         if !target.isEmpty {
-             defaults.set(target, forKey: Self.lastActiveSectionAccountKey)
-+        }
-+    }
-+
+@@ -865,6 +865,19 @@ final class SettingsManager: ObservableObject {
+         }
+     }
+ 
 +    /// 把板块快照的应用推迟到下一个主线程轮次：登录成功 / 切换账号的同一轮
 +    /// runloop 里登录 sheet 正在收起、页面分支正在重建，此时批量改
 +    /// showHome / showExplore / showFM / showSearch / showLibrary 等
@@ -41,13 +39,17 @@ diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/
 +        Task { @MainActor in
 +            guard self.activeSectionAccountKey == key else { return }
 +            self.applySectionSnapshot(snap)
-         }
-     }
- 
++        }
++    }
++
+     @Published var soundEffectPreset: SoundEffectPreset {
+         didSet {
+             UserDefaults.standard.set(soundEffectPreset.rawValue, forKey: Keys.soundEffectPreset)
 diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
+index fd85502..e7ec875 100644
 --- a/Sources/Kumone/Features/Pages/SettingsView.swift
 +++ b/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -60,8 +60,6 @@
+@@ -61,8 +61,6 @@ struct SettingsView: View {
      #endif
      @AppStorage("tabBarShowsLabels") private var showsTabBarLabels = false
      @AppStorage("librarySearchButton") private var librarySearchButton = true
@@ -56,20 +58,22 @@ diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/F
      @AppStorage("tabOrder") private var tabOrder = "home,explore,fm,search,library"
      @AppStorage("startTab") private var startTab = "library"
      @AppStorage(HomeFeed.hiddenSectionsKey) private var hiddenHomeSections = ""
-@@ -459,12 +457,6 @@
-             #if os(iOS)
-             Section("板块管理") {
-                 DisclosureGroup("主页板块") {
--                    Toggle("底栏歌词", isOn: $bottomBarLyrics)
--                    Picker("底栏歌词对齐", selection: $lyricBarAlignment) {
--                        Text("居左").tag("left")
--                        Text("居中").tag("center")
--                        Text("居右").tag("right")
--                    }
-                     Toggle("底栏文字", isOn: $showsTabBarLabels)
-                     Toggle("我的页搜索按钮", isOn: $librarySearchButton)
-                     Picker("冷启动板块", selection: $startTab) {
-@@ -845,7 +837,7 @@
+@@ -792,13 +790,7 @@ struct SettingsView: View {
+                     }
+                 }
+                 #if os(iOS)
+-                // 与安卓「外观」分组同一顺序：底栏歌词 → 对齐 → 底栏文字 → 我的页搜索按钮。
+-                Toggle("底栏歌词", isOn: $bottomBarLyrics)
+-                Picker("底栏歌词对齐", selection: $lyricBarAlignment) {
+-                    Text("居左").tag("left")
+-                    Text("居中").tag("center")
+-                    Text("居右").tag("right")
+-                }
++                // 与安卓「外观」分组同一顺序：底栏文字 → 我的页搜索按钮。
+                 Toggle("底栏文字", isOn: $showsTabBarLabels)
+                 Toggle("我的页搜索按钮", isOn: $librarySearchButton)
+                 #endif
+@@ -1150,7 +1142,7 @@ struct SettingsView: View {
                      HStack {
                          Text("关于")
                          Spacer()

@@ -5,7 +5,7 @@
 # 就能生成 AntunesPlugin.xcodeproj。GitHub Actions 工作流也是这么干的。
 #
 # 目录布局（与 README 一致，三个仓库平级）：
-#   <workspace>/Antunes                  # Anyu1014/Antunes，branch 3.1
+#   <workspace>/Antunes                  # Anyu1014/Antunes，branch 3.4
 #   <workspace>/Gnoix                    # oilycn/Gnoix，main
 #   <workspace>/antunes-gnoix-plugin     # 本仓库（project.yml 所在目录）
 #
@@ -93,7 +93,7 @@ targets:
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: AntunesPlugin
         CFBundlePackageType: FMWK
-        CFBundleShortVersionString: "1.0.8"
+        CFBundleShortVersionString: "1.0.9"
         CFBundleSupportedPlatforms:
           - iPhoneOS
         CFBundleVersion: "1"

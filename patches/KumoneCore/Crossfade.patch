@@ -1,0 +1,246 @@
+diff --git a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
+--- a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
++++ b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
+@@ -250,5 +250,8 @@
+     /// 新歌起播：从 0 淡到用户音量，避免「砰」地一声直接满音量。
+     private func fadeIn(duration: TimeInterval = 0.32) {
++        // 自定义混音过渡开着时上游 0.32s 淡入停用：两套同时写 engine.volume 会互相覆盖。
++        // 自定义淡入由 startCrossfadeIn() + updateCrossfade(at:) 接管。
++        guard !crossfadeEnabled else { return }
+         fadeTask?.cancel()
+         let target = volume
+         guard target > 0 else { return }
+@@ -268,7 +268,85 @@
+     /// 末尾渐弱：最后 0.3 秒把音量压到 0，和下一首的淡入接上。
+     private func fadeOutIfNeeded(remaining: TimeInterval) {
+-        guard remaining > 0, remaining <= 0.3, isPlaying else { return }
++        // 自定义混音过渡开着时上游 0.3s 末尾渐弱停用，改由 updateCrossfade(at:) 按
++        // 3/6/10 秒做淡出；关着时保留上游行为不变。
++        guard !crossfadeEnabled, remaining > 0, remaining <= 0.3, isPlaying else { return }
+         let factor = Float(max(0, remaining / 0.3))
+         applyOutputVolume(volume * factor)
+     }
++    // MARK: - 混音过渡（自定义，Crossfade.patch）
++
++    /// 自定义混音过渡开关（设置 → 播放与音效）。PlayerService 不是 View，不用
++    /// @AppStorage，直接读 UserDefaults，与 SettingsView 的
++    /// @AppStorage("crossfadeEnabled") 同键。
++    private var crossfadeEnabled: Bool {
++        UserDefaults.standard.bool(forKey: "crossfadeEnabled")
++    }
++
++    /// 过渡时长（秒）。@AppStorage 默认 6；`integer(forKey:)` 在键缺失时返回 0
++    /// 而不是默认值，所以用 `object(forKey:) as? Int ?? 6`，并至少钳到 1 秒。
++    private var crossfadeDuration: TimeInterval {
++        TimeInterval(max(1, UserDefaults.standard.object(forKey: "crossfadeDuration") as? Int ?? 6))
++    }
++
++    /// 当前淡入淡出系数：1 = 用户音量原样输出，0 = 静音。只缩放输出音量，
++    /// 绝不写 `volume`（那是用户设置，`didSet` 会持久化并推动滑块）。
++    private var crossfadeScale: Float = 1
++    /// 淡入开始时间；nil 表示没有淡入在跑。
++    private var crossfadeInStartedAt: Date?
++
++    /// 淡入淡出唯一的输出写点：与上游 `applyOutputVolume` 同写 `engine.volume` /
++    /// `flacPlayer.setVolume`，但乘上 `crossfadeScale`。
++    private func applyCrossfadeVolume() {
++        let value = volume * crossfadeScale
++        engine.volume = value
++        flacPlayer?.setVolume(value)
++    }
++
++    /// 开始一次淡入：从静音起，交给两个 0.2s 观察器按 `updateCrossfade(at:)` 抬回满音量。
++    /// 已在淡入中时不重复起臂（避免 FLAC `onReadyToPlay` 后到一次把进行中的淡入打回 0）。
++    /// 顺手取消可能还在跑的上游 0.32s `fadeTask`，避免它在开关刚打开的 0.32s 内抢写音量。
++    private func startCrossfadeIn() {
++        guard crossfadeEnabled, crossfadeInStartedAt == nil else { return }
++        fadeTask?.cancel()
++        crossfadeScale = 0
++        crossfadeInStartedAt = .now
++        applyCrossfadeVolume()
++    }
++
++    /// 取消淡入/淡出并恢复满音量（pause / seek / 单曲循环的安全网）。
++    private func cancelCrossfade() {
++        guard crossfadeScale < 1 || crossfadeInStartedAt != nil else { return }
++        crossfadeScale = 1
++        crossfadeInStartedAt = nil
++        applyCrossfadeVolume()
++    }
++
++    /// 每个 0.2s 观察 tick 调用一次（AV 观察器与 FLAC 计时器各一处）。
++    /// 淡入进行中时按流逝时间抬音量；否则在自然结尾前按剩余时间压音量。
++    /// 开关关闭时把可能残留的系数清回 1（开关中途关闭的自愈）。
++    private func updateCrossfade(at seconds: TimeInterval) {
++        guard crossfadeEnabled else {
++            if crossfadeScale < 1 || crossfadeInStartedAt != nil {
++                crossfadeScale = 1
++                crossfadeInStartedAt = nil
++                applyCrossfadeVolume()
++            }
++            return
++        }
++        if let startedAt = crossfadeInStartedAt {
++            let elapsed = Date.now.timeIntervalSince(startedAt)
++            crossfadeScale = min(1, Float(elapsed / crossfadeDuration))
++            applyCrossfadeVolume()
++            if crossfadeScale >= 1 { crossfadeInStartedAt = nil }
++            return
++        }
++        // 淡出只在自然结尾：单曲循环（seek 回 0 重播同一首）和“播完本曲就停”的
++        // 睡眠定时器排除；短于 45 秒的歌不淡出（10 秒淡出会吃掉一首短歌的三分之一）。
++        guard isPlaying, repeatMode != .one,
++              sleepTimer.state != .endOfCurrentTrack, duration > 45 else { return }
++        let remaining = duration - seconds
++        guard remaining > 0, remaining <= crossfadeDuration else { return }
++        crossfadeScale = Float(max(0, remaining / crossfadeDuration))
++        applyCrossfadeVolume()
++    }
+     private var pendingAudioResourceLoader: CachingAudioResourceLoader?
+@@ -391,6 +391,8 @@
+                 // 末尾 3 秒预取下一首；最后 0.3 秒顺手做渐弱。
+                 if self.isPlaying, self.duration > 3 {
+                     let remaining = self.duration - seconds
+                     self.fadeOutIfNeeded(remaining: remaining)
+                 }
++                // 自定义混音过渡：淡入抬升 / 自然结尾淡出（开关关时自愈残留系数）。
++                self.updateCrossfade(at: seconds)
+                 if self.isPlaying, self.lastPlaybackCheckpoint.duration(to: .now) >= .seconds(20) {
+@@ -539,7 +539,9 @@
+     func pause() {
+         beginPlaybackIntent()
+         fmRequestID = nil
+         engine.pause()
+         flacPlayer?.pause()
+         isPlaying = false
++        // 淡入/淡出中暂停：取消并恢复满音量，否则恢复播放还停在低音量。
++        cancelCrossfade()
+         endBackgroundTransitionTask()
+@@ -586,7 +586,9 @@
+     func seek(to seconds: TimeInterval, completion: (@MainActor () -> Void)? = nil) {
++        // 跳进度：取消淡入/淡出并恢复满音量（单曲循环分支经 seek(to: 0) 同样复位）。
++        cancelCrossfade()
+         if let flacPlayer {
+             flacPlayer.seek(to: seconds)
+             progress = seconds
+             updateLyricsCursor(at: seconds)
+             NowPlayingManager.shared.updateElapsed(seconds, rate: isPlaying ? 1 : 0)
+             persistState()
+@@ -975,11 +975,13 @@
+         if repeatMode == .one, !isFMMode {
+             scrobbled = false
+             isPlaying = true
+             seek(to: 0)
++            // 单曲循环重播同一首：不淡入淡出，音量复位（seek 已取消一次，这里是显式保障）。
++            cancelCrossfade()
+             if let flacPlayer {
+                 flacPlayer.play()
+             } else {
+                 engine.play()
+             }
+             return
+         }
+@@ -1063,6 +1063,10 @@
+         // 后台切歌时先申请短暂后台执行租约，防止停止上一首音频引擎到新歌网络取链起播之间的空窗被系统挂起。
+         beginBackgroundTransitionTask()
+         engine.pause()
+         engine.replaceCurrentItem(with: nil)
+         stopFLAC()
++        // 新歌开始：清掉上一首淡出残留的系数，淡入由装载处 startCrossfadeIn() 重新起臂。
++        // 直接复位是安全的——切歌空窗里没有声音在播；音量写点在起臂时才真正落到输出。
++        crossfadeScale = 1
++        crossfadeInStartedAt = nil
+         customPlaybackFile = nil
+@@ -1486,7 +1486,9 @@
+         engine.replaceCurrentItem(with: item)
+         if isPlaying {
+             engine.play()
+             scrobbleStartIfNeeded()
++            // 该分支上游没有 fadeIn() 调用；自定义淡入同样起臂（开关关时为空操作）。
++            startCrossfadeIn()
+         } else {
+             endBackgroundTransitionTask()
+         }
+@@ -1864,5 +1864,6 @@
+             player.onReadyToPlay = { [weak self] in
+                 guard let self, self.resolveGeneration == generation else { return }
+                 self.endBackgroundTransitionTask()
+                 NowPlayingManager.shared.updateElapsed(self.livePlaybackTime, rate: self.isPlaying ? 1 : 0)
++                self.startCrossfadeIn()
+             }
+@@ -1878,6 +1878,7 @@
+             isSwitchingTrack = false
+             if isPlaying {
+                 scrobbleStartIfNeeded()
+                 fadeIn()
++                startCrossfadeIn()
+             }
+             startFLACTimer()
+@@ -1918,5 +1918,6 @@
+         player.onReadyToPlay = { [weak self] in
+             guard let self, self.resolveGeneration == generation else { return }
+             self.endBackgroundTransitionTask()
+             NowPlayingManager.shared.updateElapsed(self.livePlaybackTime, rate: self.isPlaying ? 1 : 0)
++            self.startCrossfadeIn()
+         }
+@@ -1949,7 +1949,8 @@
+         isSwitchingTrack = false
+         player.loadStream(remoteURL: remote, cacheURL: cacheURL, startAt: resumeAt, autoplay: isPlaying)
+         if isPlaying {
+             scrobbleStartIfNeeded()
+             fadeIn()
++            startCrossfadeIn()
+         }
+         startFLACTimer()
+@@ -1971,5 +1971,7 @@
+                 if self.isPlaying, self.duration > 3 {
+                     let remaining = self.duration - seconds
+                     self.fadeOutIfNeeded(remaining: remaining)
+                 }
++                // 自定义混音过渡：淡入抬升 / 自然结尾淡出（开关关时自愈残留系数）。
++                self.updateCrossfade(at: seconds)
+                 self.updateLyricsCursor(at: seconds)
+@@ -2168,6 +2168,9 @@
+         if let durationMS, durationMS > 0 {
+             duration = TimeInterval(durationMS) / 1000
+             NowPlayingManager.shared.updateMetadata(for: track, duration: duration)
+         }
+         fadeIn()
++        // 自定义淡入：开关开时上游 fadeIn() 已在入口返回，这里起臂自定义淡入；
++        // 开关关时 startCrossfadeIn() 因 crossfadeEnabled 为 false 直接返回。
++        startCrossfadeIn()
+     }
+diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
+--- a/Sources/Kumone/Features/Pages/SettingsView.swift
++++ b/Sources/Kumone/Features/Pages/SettingsView.swift
+@@ -67,2 +67,4 @@
+     @AppStorage("startTab") private var startTab = "library"
++    @AppStorage("crossfadeEnabled") private var crossfadeEnabled = false
++    @AppStorage("crossfadeDuration") private var crossfadeDuration = 6
+     @AppStorage(HomeFeed.hiddenSectionsKey) private var hiddenHomeSections = ""
+@@ -651,9 +651,25 @@
+                 SleepTimerMenu(player: PlayerService.shared)
+                 Toggle("自动续播", isOn: $settings.autoResumeOnLaunch)
+                 if settings.autoResumeOnLaunch {
+                     Toggle("主动暂停时不续播", isOn: $settings.autoResumeSkipsUserPause)
+                     Text("上一次退出是主动暂停就不出声；被系统终止或崩溃时才接着上次的进度继续播。")
+                         .font(.caption)
+                         .foregroundStyle(.secondary)
+                 }
++                Toggle(isOn: $crossfadeEnabled) {
++                    VStack(alignment: .leading, spacing: 2) {
++                        Text("混音过渡")
++                        Text("在歌曲之间平滑过渡，不再生硬切歌。")
++                            .font(.footnote)
++                            .foregroundStyle(.secondary)
++                    }
++                }
++                if crossfadeEnabled {
++                    Picker("过渡时长", selection: $crossfadeDuration) {
++                        Text("3秒").tag(3)
++                        Text("6秒").tag(6)
++                        Text("10秒").tag(10)
++                    }
++                    .pickerStyle(.segmented)
++                }
+                 #endif

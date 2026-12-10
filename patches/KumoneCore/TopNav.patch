@@ -1,7 +1,34 @@
+diff --git a/Sources/Kumone/Core/Sync/SyncRecord.swift b/Sources/Kumone/Core/Sync/SyncRecord.swift
+index c12f714..bc68888 100644
+--- a/Sources/Kumone/Core/Sync/SyncRecord.swift
++++ b/Sources/Kumone/Core/Sync/SyncRecord.swift
+@@ -55,7 +55,7 @@ enum SyncError: LocalizedError {
+         case .downloading: return String(localized: "等待 iCloud 下载")
+         case .identityChanged: return String(localized: "iCloud 账号已更改")
+         case .invalidRecord: return String(localized: "同步数据损坏")
+-        case .newerVersion: return String(localized: "同步数据需要更新版本的 Antunes")
++        case .newerVersion: return String(localized: "同步数据需要更新版本的 imusic")
+         case .accountMismatch: return String(localized: "接续需要登录同一账号")
+         case .loginLocked: return String(localized: "需要输入同步密码")
+         case .wrongPassphrase: return String(localized: "同步密码不正确")
+diff --git a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
+index 1460a28..99d5390 100644
+--- a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
++++ b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
+@@ -23,7 +23,7 @@ struct StorageCapacityBar: View {
+ 
+     @ViewBuilder
+     private var legend: some View {
+-        item("Antunes", color: Theme.accent)
++        item("imusic", color: Theme.accent)
+         item("其他已用", color: .gray.opacity(0.55))
+         item("可用", color: .primary.opacity(0.12))
+     }
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
+index ae6a082..2ed758d 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -21,8 +21,6 @@
+@@ -21,8 +21,6 @@ public struct IOSMainWindow: View {
      }
  
      @State private var selectedTab: IOSTab = .home
@@ -10,11 +37,15 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
      @AppStorage("tabOrder") private var tabOrder = "home,explore,fm,search,library"
      @AppStorage("startTab") private var startTab = "library"
  
-@@ -84,10 +82,14 @@
+@@ -84,7 +82,6 @@ public struct IOSMainWindow: View {
              .modifier(PlaybackLifecycle())
              .onAppear {
                  applyStartupTab()
 -                lyricsOpen = bottomBarLyrics
+                 if !usesIPadSidebar { player.startsWithCurrentOfficial = followsCurrentOfficial }
+             }
+             .onChange(of: followsCurrentOfficial) { value in
+@@ -92,6 +89,11 @@ public struct IOSMainWindow: View {
              }
              .onChange(of: selectedTab) { tab in
                  if tab != .search { previousTab = tab }
@@ -26,7 +57,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
              }
              .onChange(of: account.authenticatedAccountID) { _ in
                  homePath.removeAll()
-@@ -97,7 +99,6 @@
+@@ -101,7 +103,6 @@ public struct IOSMainWindow: View {
                  libraryPath.removeAll()
                  iPadPath.removeAll()
              }
@@ -34,7 +65,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
              .onChange(of: settings.homeSectionVisibility) { _ in ensureVisibleTab() }
              .onChange(of: tabOrder) { _ in ensureVisibleTab() }
              .task(priority: .utility) {
-@@ -371,7 +372,7 @@
+@@ -398,7 +399,7 @@ public struct IOSMainWindow: View {
      private func customTabContent(size: CGSize) -> some View {
          Group {
              let isLandscape = size.width > size.height && size.width >= 500
@@ -43,7 +74,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
              let layout = horizontal
                  ? AnyLayout(HStackLayout(spacing: 10))
                  : AnyLayout(VStackLayout(spacing: 8))
-@@ -457,6 +458,29 @@
+@@ -488,6 +489,29 @@ public struct IOSMainWindow: View {
                  }
                  }
                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -73,7 +104,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                  .background {
                      GeometryReader { geo in
                          Color.clear.preference(key: InterfaceSizeKey.self, value: geo.size)
-@@ -486,70 +510,24 @@
+@@ -517,70 +541,24 @@ public struct IOSMainWindow: View {
                             wrapsGlassContainer: Bool = true) -> some View {
          let setExpanded: (Bool) -> Void = { tabsExpanded.wrappedValue = $0 }
          let hasTrack = player.hasCurrentTrack
@@ -150,7 +181,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
              if showsNav {
                  if #available(iOS 26.0, *) {
                      // iOS 26+：保持原有 navWidth × 64 槽位布局不变；
-@@ -604,38 +582,11 @@
+@@ -635,38 +613,11 @@ public struct IOSMainWindow: View {
          }
          // Without a lyric strip the row holds the tab pill alone; it stays
          // centred the way it was before the strip existed, as on Android.
@@ -190,7 +221,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
      }
  
      private var tabBar: some View {
-@@ -701,6 +652,9 @@
+@@ -732,6 +683,9 @@ public struct IOSMainWindow: View {
      }
  
      private func isTabEnabled(_ tab: IOSTab) -> Bool {
@@ -200,17 +231,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
          switch tab {
          case .home: return settings.showHome
          case .explore: return settings.showExplore
-@@ -781,6 +735,9 @@
-         } else {
-             // 搜索板块被关掉时 /search 路由不存在，改成在「我的」里推一层。
-             libraryPath.appendIfNotCurrent(.search(""))
-+            // 插件（v1.0.8）：推完立刻切到「我的」，否则搜索页藏在不可见的
-+            // 板块里——主页上点搜索没反应，进了我的才跳出来。
-+            selectedTab = .library
-         }
-     }
- 
-@@ -938,7 +895,7 @@
+@@ -973,7 +927,7 @@ private struct BottomBarSlot<Content: View>: View {
          // 打断上一次：它挂的收尾任务立刻作废，本次动作独立成立。
          morphTask?.cancel()
  
@@ -219,24 +240,24 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
          isMorphing = true
          withAnimation(.timingCurve(0.32, 0.72, 0, 1, duration: morphDuration)) {
              expanded = next
-@@ -1533,6 +1490,8 @@
+@@ -1768,6 +1722,8 @@ struct IOSLibraryView: View {
+             )
          }
-         .navigationTitle("我的")
          .toolbar {
 +            // 插件：工具条已并入顶部导航 AntunesTopNavPill，私信入口移除。
 +            if !AntunesTopNavState.topNavEnabled {
              // 两个按钮放进同一个分组，系统才会把它们并排靠在一起；
              // 分两条 ToolbarItem 会被拉开成左右两端。
              // 搜索按钮只受设置里的「我的页搜索按钮」控制，与底栏「搜索」板块
-@@ -1577,6 +1536,7 @@
-                     }
+@@ -1813,6 +1769,7 @@ struct IOSLibraryView: View {
                      .accessibilityLabel("设置")
                  }
-+            }
              }
++            }
          }
          .task(id: scenePhase == .active ? account.authenticatedAccountID : nil) {
-@@ -1914,270 +1874,6 @@
+             hasUnreadMessages = false
+@@ -2150,270 +2107,6 @@ struct IOSLibraryView: View {
  #endif
  
  
@@ -508,9 +529,10 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  private struct MiniPlayerFramePreference: PreferenceKey {
      static var defaultValue: CGRect? = nil
 diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Features/Pages/AboutView.swift
+index 867c225..bd5c089 100644
 --- a/Sources/Kumone/Features/Pages/AboutView.swift
 +++ b/Sources/Kumone/Features/Pages/AboutView.swift
-@@ -23,7 +23,7 @@
+@@ -23,7 +23,7 @@ struct AboutView: View {
                      .padding(.top, 24)
                      .padding(.bottom, 14)
  
@@ -519,7 +541,7 @@ diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Feat
                      .font(.title3.weight(.semibold))
                  Text("随心而听的第三方聚合音乐客户端")
                      .font(.subheadline)
-@@ -32,11 +32,11 @@
+@@ -32,11 +32,11 @@ struct AboutView: View {
                      .padding(.bottom, 20)
  
                  VStack(spacing: 0) {
@@ -533,7 +555,7 @@ diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Feat
                  }
                  .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
  
-@@ -55,7 +55,7 @@
+@@ -55,7 +55,7 @@ struct AboutView: View {
          .compatInlineNavigationTitle()
      }
  
@@ -543,9 +565,10 @@ diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Feat
      private func linkRow(icon: String, title: String, value: String, url: URL) -> some View {
          Button {
 diff --git a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift b/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
+index e342799..56fc7d6 100644
 --- a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
 +++ b/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
-@@ -173,7 +173,7 @@
+@@ -173,7 +173,7 @@ struct CustomSourcesSection: View {
                  #endif
              }
          } footer: {
@@ -555,9 +578,10 @@ diff --git a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift b/Sources/
          .disabled(presentation.isImporting)
          .task { await store.loadEnabled() }
 diff --git a/Sources/Kumone/Features/Pages/StorageSpaceView.swift b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
+index 2089eb4..f404cc4 100644
 --- a/Sources/Kumone/Features/Pages/StorageSpaceView.swift
 +++ b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
-@@ -48,7 +48,7 @@
+@@ -48,7 +48,7 @@ struct StorageSpaceView: View {
              }
  
              Section {
@@ -567,9 +591,10 @@ diff --git a/Sources/Kumone/Features/Pages/StorageSpaceView.swift b/Sources/Kumo
                          .font(.body.weight(.semibold)).monospacedDigit()
                  }
 diff --git a/Sources/Kumone/Features/Shared/CommentShareCard.swift b/Sources/Kumone/Features/Shared/CommentShareCard.swift
+index 905564c..c76bde4 100644
 --- a/Sources/Kumone/Features/Shared/CommentShareCard.swift
 +++ b/Sources/Kumone/Features/Shared/CommentShareCard.swift
-@@ -162,7 +162,7 @@
+@@ -162,7 +162,7 @@ struct CommentShareCard: View {
              }
              Spacer()
              Label {
@@ -578,7 +603,7 @@ diff --git a/Sources/Kumone/Features/Shared/CommentShareCard.swift b/Sources/Kum
              } icon: {
                  Image(systemName: "music.note")
              }
-@@ -324,7 +324,7 @@
+@@ -324,7 +324,7 @@ struct CommentShareSheet: View {
          } catch {
              let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
              saveState = .failed(status == .denied || status == .restricted
@@ -587,27 +612,3 @@ diff --git a/Sources/Kumone/Features/Shared/CommentShareCard.swift b/Sources/Kum
                  : error.localizedDescription)
          }
      }
-diff --git a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
---- a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
-+++ b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
-@@ -23,7 +23,7 @@
- 
-     @ViewBuilder
-     private var legend: some View {
--        item("Antunes", color: Theme.accent)
-+        item("imusic", color: Theme.accent)
-         item("其他已用", color: .gray.opacity(0.55))
-         item("可用", color: .primary.opacity(0.12))
-     }
-diff --git a/Sources/Kumone/Core/Sync/SyncRecord.swift b/Sources/Kumone/Core/Sync/SyncRecord.swift
---- a/Sources/Kumone/Core/Sync/SyncRecord.swift
-+++ b/Sources/Kumone/Core/Sync/SyncRecord.swift
-@@ -55,7 +55,7 @@
-         case .downloading: return String(localized: "等待 iCloud 下载")
-         case .identityChanged: return String(localized: "iCloud 账号已更改")
-         case .invalidRecord: return String(localized: "同步数据损坏")
--        case .newerVersion: return String(localized: "同步数据需要更新版本的 Antunes")
-+        case .newerVersion: return String(localized: "同步数据需要更新版本的 imusic")
-         case .accountMismatch: return String(localized: "接续需要登录同一账号")
-         case .loginLocked: return String(localized: "需要输入同步密码")
-         case .wrongPassphrase: return String(localized: "同步密码不正确")

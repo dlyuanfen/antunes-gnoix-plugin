@@ -20,7 +20,7 @@ let package = Package(
     ],
     dependencies: [
         // 本地 checkout，路径按 README 的平级布局：
-        //   <workspace>/Antunes        (branch 3.1)
+        //   <workspace>/Antunes        (branch 3.4)
         //   <workspace>/Gnoix          (PluginKit 在 Gnoix/PluginKit)
         //   <workspace>/antunes-gnoix-plugin (本脚手架)
         .package(name: "kumone", path: "../Antunes"),
