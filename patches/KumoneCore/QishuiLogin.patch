@@ -1,0 +1,19 @@
+diff --git a/Sources/Kumone/Features/Pages/LoginSheet.swift b/Sources/Kumone/Features/Pages/LoginSheet.swift
+--- a/Sources/Kumone/Features/Pages/LoginSheet.swift
++++ b/Sources/Kumone/Features/Pages/LoginSheet.swift
+@@ -153,6 +153,7 @@ struct LoginSheet: View {
+         }
+         .onAppear {
+             isPresented = true
++            SettingsManager.shared.noteLoginSheetPresented()
+             if platform == .netease { startLogin() }
+         }
+         .onDisappear {
+@@ -160,6 +161,7 @@ struct LoginSheet: View {
+             cancelCookieLogin()
+             pollTask?.cancel()
+             cooldownTask?.cancel()
++            SettingsManager.shared.noteLoginSheetDismissed()
+         }
+         // Coming back from the official app (single-device flow): if polling
+         // died while we were in the background, pick it up again.
