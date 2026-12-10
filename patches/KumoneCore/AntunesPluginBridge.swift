@@ -102,10 +102,6 @@ extension QQAlbumDetailView {
 //     只在 home/library 显示。
 //   * 播放条里的二合一按钮由 MiniPlayer.patch 加在 IOSMiniPlayerBar
 //     里，读同一个 AntunesTopNavState。
-//   * v1.0.8：二合一按钮从播放条里挪到右下角悬浮小房子胶囊
-//     （AntunesFloatingHomeCapsule，点一下切主页/我的，不弹菜单）；
-//     顶部胶囊上移 60pt，贴到状态栏下面；播放条缩短（MiniPlayer.patch）。
-//     账号切换仍在顶部胶囊的人形按钮上，不挂在小房子上。
 
 @MainActor
 final class AntunesTopNavState: ObservableObject {
@@ -184,42 +180,6 @@ private extension View {
             self
                 .background(.ultraThinMaterial, in: Capsule())
                 .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 0.5))
-        }
-    }
-}
-
-/// 只有小房子一个图标的悬浮胶囊（v1.0.8）：点一下在「主页」/「我的」之间
-/// 切换——1.0.2 的二合一行为，从播放条里挪到这里。不弹菜单；账号切换
-/// 仍在顶部胶囊的人形按钮上（1.0.2 的做法）。
-struct AntunesFloatingHomeCapsule: View {
-
-    @ObservedObject private var topNav = AntunesTopNavState.shared
-
-    init() {}
-
-    var body: some View {
-        Button(action: { topNav.toggleHomeLibrary() }) {
-            Image(systemName: "house.fill")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 68, height: 48)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(topNav.selectedTab == .home ? "我的" : "主页")
-        .floatingHomeGlassCapsule()
-        .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 2)
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func floatingHomeGlassCapsule() -> some View {
-        if #available(iOS 26.0, *) {
-            self.glassEffect(.regular, in: Capsule())
-        } else {
-            self
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 0.5))
         }
     }
 }

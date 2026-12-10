@@ -1,0 +1,17 @@
+diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
+--- a/Sources/Kumone/Features/IOSMainWindow.swift
++++ b/Sources/Kumone/Features/IOSMainWindow.swift
+@@ -463,10 +466,12 @@
+                 }
+                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                 // 插件顶部导航：只在「主页」和「我的」显示，悬在导航栏右侧。
++                // v1.0.8：上移 60pt，贴到状态栏下面——旧位置（safeArea + 6）
++                // 会盖住「我的」页的大标题和资料卡（见 antunes-108-mockup）。
+                 .overlay(alignment: .topTrailing) {
+                     if activeTab == .home || activeTab == .library {
+                         GeometryReader { proxy in
+                             AntunesTopNavPill()
+                                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+-                                .padding(.top, proxy.safeAreaInsets.top + 6)
++                                .padding(.top, proxy.safeAreaInsets.top - 54)
+                                 .padding(.trailing, 14)

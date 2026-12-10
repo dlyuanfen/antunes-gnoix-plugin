@@ -1,162 +1,149 @@
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -410,10 +410,16 @@
+@@ -377,7 +377,7 @@
+                 : AnyLayout(VStackLayout(spacing: 8))
+             let playerWidth = min(316, max(256, (size.width - 36) * 0.36))
              let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
 -            let bottomOffset: CGFloat = -14
-+            // 插件：-59 把竖屏整组 chrome 下移 45pt，让播放条底边落到安全区底边上 13pt，
-+            // 与右下角小房子胶囊底边对齐（胶囊底边 = barHeight + 8 + bottomOffset）。
-+            // 前提是 TopNav 补丁已把底栏导航槽位清空——单用本补丁会把底栏推出屏幕外。
 +            let bottomOffset: CGFloat = -59
              let landscapeBottomInset: CGFloat = 20
--            let chromeHeight = barHeight + (!horizontal && player.hasCurrentTrack
-+            // 插件：播放条在「主页」/「我的」常驻（无曲目时也要留着主页切换入口），
-+            // 有曲目时和其他页面一样照常显示；底栏预留高度按它算。
-+            let showsPlayerBar = !isReadingConversation && (player.hasCurrentTrack || activeTab == .home || activeTab == .library)
-+            let chromeHeight = barHeight + (!horizontal && showsPlayerBar
+             let chromeHeight = barHeight + (!horizontal && player.hasCurrentTrack
                  ? Theme.Layout.FloatingChrome.miniPlayerHeight + Theme.Layout.FloatingChrome.barSpacing : 0)
-             let clearance = isReadingConversation
-                 ? 0
--                : (player.hasCurrentTrack || !settings.onlyLibrarySection
-+                : (showsPlayerBar || !settings.onlyLibrarySection
-                     ? chromeHeight + (isLandscape ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
-                     : Theme.Layout.scrollBreathingMargin)
-@@ -448,11 +448,15 @@
-                 if !isReadingConversation {
-                 layout {
--                    if player.hasCurrentTrack {
-+                    if showsPlayerBar {
-                         IOSMiniPlayerBar(presentation: .legacyOverlay,
-                                          overlayHeight: horizontal ? barHeight : nil,
-                                          morphNamespace: horizontal ? barGlass : nil)
-                             .nowPlayingTransitionSource(in: nowPlayingTransition)
-                             .frame(width: horizontal ? playerWidth : nil)
-+                            // 插件（v1.0.6）：竖屏时条子右端在小房子胶囊前 4pt 停住
-+                            //（胶囊 68pt + 右边距 18pt，条子右边距 = 18 + 68 + 4 = 90pt；
-+                            // 外层已有 18pt 内边距，这里再补 72pt）。横屏布局不动。
-+                            .padding(.trailing, horizontal ? 0 : 72)
-                             // 把播放条中线报给详情页，横屏封面据此决定高度。
-                             .background {
-                                 GeometryReader { proxy in
-@@ -1165,8 +1165,12 @@
-     }
+@@ -1072,6 +1072,7 @@
+     /// 抬手当成无效动作丢掉——长按只算按住，不产生跳转。
+     @State private var longPressAt: Date?
+     @State private var showPlaybackQueue = false
++    @ObservedObject private var topNav = AntunesTopNavState.shared
  
-     private var content: some View {
--        HStack(spacing: 4) {
-+        // 插件（v1.0.6）：条子缩短后内容等比缩小（约 0.78x）：按钮 40→31pt、
-+        // 封面 32→25pt、字号同步缩小；按钮高度保持 40pt，条子仍是 48pt 高，
-+        // 底边继续和小房子胶囊对齐。歌名改走上游 MarqueeText（见 trackSummary）。
-+        // 二合一主页/我的按钮已从这里挪到右下角小房子胶囊（见桥文件）。
-+        HStack(spacing: 2) {
-             summarySlot
-                 .accessibilityIdentifier("mini-player-now-playing")
- 
- 
-@@ -1173,47 +1173,50 @@
-             if !presentation.isInline {
-                 // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
-                 Button(action: player.isFMMode ? player.fmTrash : player.previous) {
-                     Image(systemName: player.isFMMode ? "trash" : "backward.fill")
--                        .font(.system(size: 14, weight: .semibold))
-+                        .font(.system(size: 11, weight: .semibold))
-                         .foregroundStyle(.secondary)
--                        .frame(width: 44, height: 44)
-+                        .frame(width: 31, height: 40)
-                         .contentShape(Rectangle())
-                 }
-                 .buttonStyle(.pressable)
-+                .disabled(!player.hasCurrentTrack)
-                 .accessibilityLabel(player.isFMMode ? "不喜欢，换一首" : "上一首")
-             }
- 
-             Button(action: player.togglePlayPause) {
-                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
--                    .font(.system(size: 15, weight: .bold))
-+                    .font(.system(size: 12, weight: .bold))
-                     .foregroundStyle(.primary)
--                    .frame(width: 44, height: 44)
-+                    .frame(width: 31, height: 40)
-                     .contentShape(Rectangle())
-             }
-             .buttonStyle(.pressable)
-+            .disabled(!player.hasCurrentTrack)
-             .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
- 
-             if !presentation.isInline {
-                 Button(action: player.next) {
-                     Image(systemName: "forward.fill")
--                        .font(.system(size: 14, weight: .semibold))
-+                        .font(.system(size: 11, weight: .semibold))
-                         .foregroundStyle(.secondary)
--                        .frame(width: 44, height: 44)
-+                        .frame(width: 31, height: 40)
-                         .contentShape(Rectangle())
-                 }
-                 .buttonStyle(.pressable)
-+                .disabled(!player.hasCurrentTrack)
-                 .accessibilityLabel("下一首")
- 
-                 Button {
-                     showPlaybackQueue = true
-                 } label: {
-                     Image(systemName: "list.bullet")
--                        .font(.system(size: 16, weight: .semibold))
-+                        .font(.system(size: 13, weight: .semibold))
-                         .foregroundStyle(.secondary)
--                        .frame(width: 44, height: 44)
-+                        .frame(width: 31, height: 40)
-                         .contentShape(Rectangle())
-                 }
-                 .buttonStyle(.pressable)
-                 .accessibilityLabel("播放列表")
-                 .accessibilityIdentifier("mini-player-queue")
-             }
-@@ -1220,6 +1220,6 @@
+     var body: some View {
+         playerBarSurface
+@@ -1129,59 +1129,75 @@
          }
--        .padding(.leading, 12)
--        .padding(.trailing, 6)
-+        .padding(.leading, 9)
-+        .padding(.trailing, 5)
-         .padding(.vertical, 4)
-         .frame(maxWidth: .infinity)
      }
-@@ -1237,4 +1237,4 @@
-     private func trackSummary(for track: Track?) -> some View {
--        HStack(alignment: .top, spacing: 8) {
-+        HStack(alignment: .top, spacing: 6) {
-             CachedAsyncImage(url: track?.album.picUrl?.resizedImageURL(128))
-                 .frame(
-@@ -1247,7 +1247,7 @@
-             VStack(alignment: .leading, spacing: metadataSpacing) {
--                Text(track?.name ?? "")
--                    .font(titleFont)
+ 
+-    private var content: some View {
+-        HStack(spacing: 4) {
+-            summarySlot
+-                .accessibilityIdentifier("mini-player-now-playing")
+-
+-
+-            if !presentation.isInline {
+-                // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
+-                Button(action: player.isFMMode ? player.fmTrash : player.previous) {
+-                    Image(systemName: player.isFMMode ? "trash" : "backward.fill")
+-                        .font(.system(size: 14, weight: .semibold))
+-                        .foregroundStyle(.secondary)
+-                        .frame(width: 44, height: 44)
+-                        .contentShape(Rectangle())
+-                }
+-                .buttonStyle(.pressable)
+-                .accessibilityLabel(player.isFMMode ? "不喜欢，换一首" : "上一首")
+-            }
+-
+-            Button(action: player.togglePlayPause) {
+-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+-                    .font(.system(size: 15, weight: .bold))
 -                    .foregroundStyle(.primary)
--                    .lineLimit(1)
-+                // 插件（v1.0.6）：歌名放不下时滚动显示（上游 MarqueeText：
-+                // 放得下静态显示，放不下循环滚动 + 两端渐隐）。
-+                MarqueeText(text: track?.name ?? "", fontSize: 10, fontWeight: .semibold)
-+                    .frame(height: 13)
- 
-                 Text(track?.artistNames ?? "")
-@@ -1265,15 +1265,17 @@
-     private var artworkSize: CGFloat {
--        presentation.isInline ? 28 : 32
-+        presentation.isInline ? 28 : 25
-     }
- 
-     private var titleFont: Font {
--        .system(size: presentation.isInline ? 10 : 13, weight: .semibold)
-+        // 插件（v1.0.6）：标题已改走 MarqueeText（字号 10，见 trackSummary），
-+        // 这里只留作字号的单一来源，不再直接用于渲染。
-+        .system(size: presentation.isInline ? 10 : 10, weight: .semibold)
-     }
- 
-     private var artistFont: Font {
--        .system(size: presentation.isInline ? 8 : 10)
-+        .system(size: presentation.isInline ? 8 : 8)
-     }
- 
-     private var metadataSpacing: CGFloat {
--        presentation.isInline ? 2 : 3
-+        presentation.isInline ? 2 : 2
-     }
+-                    .frame(width: 44, height: 44)
+-                    .contentShape(Rectangle())
+-            }
+-            .buttonStyle(.pressable)
+-            .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
+-
+-            if !presentation.isInline {
+-                Button(action: player.next) {
+-                    Image(systemName: "forward.fill")
+-                        .font(.system(size: 14, weight: .semibold))
+-                        .foregroundStyle(.secondary)
+-                        .frame(width: 44, height: 44)
+-                        .contentShape(Rectangle())
+-                }
+-                .buttonStyle(.pressable)
+-                .accessibilityLabel("下一首")
+-
+-                Button {
+-                    showPlaybackQueue = true
+-                } label: {
+-                    Image(systemName: "list.bullet")
+-                        .font(.system(size: 16, weight: .semibold))
+-                        .foregroundStyle(.secondary)
+-                        .frame(width: 44, height: 44)
+-                        .contentShape(Rectangle())
+-                }
+-                .buttonStyle(.pressable)
+-                .accessibilityLabel("播放列表")
+-                .accessibilityIdentifier("mini-player-queue")
+-            }
++    private var content: some View {
++        HStack(spacing: 2) {
++            summarySlot
++                .accessibilityIdentifier("mini-player-now-playing")
++
++
++            if !presentation.isInline {
++                // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
++                Button(action: player.isFMMode ? player.fmTrash : player.previous) {
++                    Image(systemName: player.isFMMode ? "trash" : "backward.fill")
++                        .font(.system(size: 14, weight: .semibold))
++                        .foregroundStyle(.secondary)
++                        .frame(width: 40, height: 40)
++                        .contentShape(Rectangle())
++                }
++                .buttonStyle(.pressable)
++                .accessibilityLabel(player.isFMMode ? "不喜欢，换一首" : "上一首")
++            }
++
++            Button(action: player.togglePlayPause) {
++                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
++                    .font(.system(size: 15, weight: .bold))
++                    .foregroundStyle(.primary)
++                    .frame(width: 40, height: 40)
++                    .contentShape(Rectangle())
++            }
++            .buttonStyle(.pressable)
++            .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
++
++            if !presentation.isInline {
++                Button(action: player.next) {
++                    Image(systemName: "forward.fill")
++                        .font(.system(size: 14, weight: .semibold))
++                        .foregroundStyle(.secondary)
++                        .frame(width: 40, height: 40)
++                        .contentShape(Rectangle())
++                }
++                .buttonStyle(.pressable)
++                .accessibilityLabel("下一首")
++
++                Button {
++                    showPlaybackQueue = true
++                } label: {
++                    Image(systemName: "list.bullet")
++                        .font(.system(size: 16, weight: .semibold))
++                        .foregroundStyle(.secondary)
++                        .frame(width: 40, height: 40)
++                        .contentShape(Rectangle())
++                }
++                .buttonStyle(.pressable)
++                .accessibilityLabel("播放列表")
++                .accessibilityIdentifier("mini-player-queue")
++
++                // 插件主页 / 我的二合一：按一下去主页，再按一下回我的；
++                // 图标显示目标页（在「我的」显示房子，在「主页」显示人形），
++                // 比播放按钮大一号，颜色用主题色以示区别。
++                Button {
++                    topNav.toggleHomeLibrary()
++                } label: {
++                    Image(systemName: topNav.selectedTab == .home ? "person.fill" : "house.fill")
++                        .font(.system(size: 22, weight: .semibold))
++                        .foregroundStyle(Theme.accent)
++                        .frame(width: 44, height: 44)
++                        .contentShape(Rectangle())
++                }
++                .buttonStyle(.pressable)
++                .accessibilityLabel(topNav.selectedTab == .home ? "我的" : "主页")
++                .accessibilityIdentifier("mini-player-home-library-toggle")
++            }
+         }
+         .padding(.leading, 12)
+         .padding(.trailing, 6)

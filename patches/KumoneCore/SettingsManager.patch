@@ -1,34 +1,38 @@
 diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/Core/Storage/SettingsManager.swift
-index ba28c9c..ae343ea 100644
 --- a/Sources/Kumone/Core/Storage/SettingsManager.swift
 +++ b/Sources/Kumone/Core/Storage/SettingsManager.swift
-@@ -703,7 +703,7 @@ final class SettingsManager: ObservableObject {
-     private static let accountSectionsKey = "settings.accountSections.v1"
-     private static let lastActiveSectionAccountKey = "settings.lastActiveSectionAccountKey.v1"
-     private static let sectionUserDefaultsKeys: [String] = [
--        "tabOrder", "startTab", "bottomBarLyrics", "lyricBarAlignment",
-+        "tabOrder", "startTab",
-         "tabBarShowsLabels", "librarySearchButton",
-         "libraryOrder", "libraryShowsCreatedPlaylists", "libraryShowsCollectedPlaylists",
-         "libraryShowsLiked", "libraryShowsDaily", "libraryShowsRecents", "libraryShowsRank",
-@@ -849,11 +849,11 @@ final class SettingsManager: ObservableObject {
-             if isColdStartSameAccount {
-                 all[target] = currentSectionSnapshot()
-             } else if let saved = all[target] {
+@@ -684,16 +684,16 @@
+             // 同一账号冷启动（或首次升级记录前）：当前 UserDefaults 本身就是该账号的最新设置，
+             // 不能拿旧快照反向覆盖回去，而是把当前状态同步进快照。
+             let isColdStartSameAccount = previous.isEmpty && (lastPersisted.isEmpty || lastPersisted == target)
+-            if isColdStartSameAccount {
+-                all[target] = currentSectionSnapshot()
+-            } else if let saved = all[target] {
 -                applySectionSnapshot(saved)
-+                applySectionSnapshotDeferred(saved, forAccountKey: target)
-             } else {
-                 let crossPlatform = !previous.isEmpty && previous.prefix(3) != target.prefix(3)
-                 let initial = crossPlatform ? defaultSectionSnapshot() : currentSectionSnapshot()
+-            } else {
+-                let crossPlatform = !previous.isEmpty && previous.prefix(3) != target.prefix(3)
+-                let initial = crossPlatform ? defaultSectionSnapshot() : currentSectionSnapshot()
 -                if crossPlatform { applySectionSnapshot(initial) }
+-                all[target] = initial
+-            }
++            if isColdStartSameAccount {
++                all[target] = currentSectionSnapshot()
++            } else if let saved = all[target] {
++                applySectionSnapshotDeferred(saved, forAccountKey: target)
++            } else {
++                let crossPlatform = !previous.isEmpty && previous.prefix(3) != target.prefix(3)
++                let initial = crossPlatform ? defaultSectionSnapshot() : currentSectionSnapshot()
 +                if crossPlatform { applySectionSnapshotDeferred(initial, forAccountKey: target) }
-                 all[target] = initial
-             }
++                all[target] = initial
++            }
          }
-@@ -865,6 +865,19 @@ final class SettingsManager: ObservableObject {
+         isApplyingSectionSnapshot = true
+         defer { isApplyingSectionSnapshot = false }
+@@ -702,6 +702,19 @@
+             defaults.set(target, forKey: Self.lastActiveSectionAccountKey)
          }
      }
- 
++
 +    /// 把板块快照的应用推迟到下一个主线程轮次：登录成功 / 切换账号的同一轮
 +    /// runloop 里登录 sheet 正在收起、页面分支正在重建，此时批量改
 +    /// showHome / showExplore / showFM / showSearch / showLibrary 等
@@ -41,44 +45,6 @@ index ba28c9c..ae343ea 100644
 +            self.applySectionSnapshot(snap)
 +        }
 +    }
-+
+ 
      @Published var soundEffectPreset: SoundEffectPreset {
          didSet {
-             UserDefaults.standard.set(soundEffectPreset.rawValue, forKey: Keys.soundEffectPreset)
-diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
-index fd85502..e7ec875 100644
---- a/Sources/Kumone/Features/Pages/SettingsView.swift
-+++ b/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -61,8 +61,6 @@ struct SettingsView: View {
-     #endif
-     @AppStorage("tabBarShowsLabels") private var showsTabBarLabels = false
-     @AppStorage("librarySearchButton") private var librarySearchButton = true
--    @AppStorage("bottomBarLyrics") private var bottomBarLyrics = true
--    @AppStorage("lyricBarAlignment") private var lyricBarAlignment = "center"
-     @AppStorage("tabOrder") private var tabOrder = "home,explore,fm,search,library"
-     @AppStorage("startTab") private var startTab = "library"
-     @AppStorage(HomeFeed.hiddenSectionsKey) private var hiddenHomeSections = ""
-@@ -792,13 +790,7 @@ struct SettingsView: View {
-                     }
-                 }
-                 #if os(iOS)
--                // 与安卓「外观」分组同一顺序：底栏歌词 → 对齐 → 底栏文字 → 我的页搜索按钮。
--                Toggle("底栏歌词", isOn: $bottomBarLyrics)
--                Picker("底栏歌词对齐", selection: $lyricBarAlignment) {
--                    Text("居左").tag("left")
--                    Text("居中").tag("center")
--                    Text("居右").tag("right")
--                }
-+                // 与安卓「外观」分组同一顺序：底栏文字 → 我的页搜索按钮。
-                 Toggle("底栏文字", isOn: $showsTabBarLabels)
-                 Toggle("我的页搜索按钮", isOn: $librarySearchButton)
-                 #endif
-@@ -1150,7 +1142,7 @@ struct SettingsView: View {
-                     HStack {
-                         Text("关于")
-                         Spacer()
--                        Text("Antunes · \(appVersionAndBuild)")
-+                        Text("imusic · \(appVersionAndBuild)")
-                             .foregroundStyle(.secondary)
-                     }
-                 }

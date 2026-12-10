@@ -1,6 +1,6 @@
 # Antunes → Gnoix 插件
 
-把 [Anyu1014/Antunes](https://github.com/Anyu1014/Antunes)（3.4 分支）做成可导入 Gnoix 的
+把 [Anyu1014/Antunes](https://github.com/Anyu1014/Antunes)（3.1 分支）做成可导入 Gnoix 的
 `.gnoixplugin`。
 
 ## 成品怎么来（先看这段）
@@ -18,7 +18,7 @@
 3. 跑完后在 **Artifacts** 里下载 `Antunes.gnoixplugin`，导入 Gnoix
    （设置 → 插件管理，或放进 `Documents/Plugins`）。
 
-工作流（`.github/workflows/build-plugin.yml`）每次都会：拉 Antunes 3.4 和
+工作流（`.github/workflows/build-plugin.yml`）每次都会：拉 Antunes 3.1 和
 Gnoix main → 把桥接文件拷进 Antunes、打存储补丁 → 用 XcodeGen 生成工程 →
 `xcodebuild` 编 arm64 framework（未签名，侧载时由侧载工具重签）→ 打包并
 校验 → 上传产物。跑一次大约十几分钟，具体看 runner。
@@ -27,7 +27,7 @@ Gnoix main → 把桥接文件拷进 Antunes、打存储补丁 → 用 XcodeGen 
 
 ```sh
 # 1. 准备源码（与本仓库平级放两个仓库）
-git clone --branch 3.4 https://github.com/Anyu1014/Antunes.git
+git clone --branch 3.1 https://github.com/Anyu1014/Antunes.git
 git clone https://github.com/oilycn/Gnoix.git
 
 # 2. 把桥接文件拷进 Antunes（见 PORTING.md §3）

@@ -1,0 +1,179 @@
+diff --git a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
+index d0a54c8..ec9e1c4 100644
+--- a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
++++ b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
+@@ -156,6 +156,8 @@ final class PlayerService: ObservableObject {
+     @Published private(set) var isFMMode = false
+     @Published private(set) var fmUpcoming: [Track] = []
+     private var fmRequestID: UUID?
++    private var activeQishuiScene: QishuiListeningScene?
++    private var qishuiFeedState: QishuiFeedState?
+     /// Where playback was most recently started from, newest first —
+     /// surfaced as "Recently Played" in the Dock menu.
+     @Published private(set) var recentContexts: [PlayContext] = []
+@@ -403,6 +405,8 @@ final class PlayerService: ObservableObject {
+         if let context { recordRecent(context) }
+         isFMMode = false
+         fmRequestID = nil
++        activeQishuiScene = nil
++        qishuiFeedState = nil
+         if !fmUpcoming.isEmpty { fmUpcoming = [] }
+         queue = tracks
+         self.source = source
+@@ -683,9 +683,11 @@ final class PlayerService: ObservableObject {
+ 
+     func startFM(preferCurrentOfficial: Bool? = nil) {
+         beginPlaybackIntent()
+-        guard fmRequestID == nil, !isFMMode || !isPlaying else { return }
++        guard fmRequestID == nil, !isFMMode || !isPlaying || activeQishuiScene != nil else { return }
+         recordRecent(.fm)
++        activeQishuiScene = nil
++        qishuiFeedState = nil
+         fmPrefersCurrentOfficial = preferCurrentOfficial ?? startsWithCurrentOfficial
+         isFMMode = true
+         shuffleEnabled = false
+         repeatMode = .off
+@@ -689,6 +695,29 @@ final class PlayerService: ObservableObject {
+         Task { await fmAdvance() }
+     }
+ 
++    /// 汽水音乐推荐页「听歌模式」连续电台播放：保留当前模式并按页自动续播，不会播完一批就自动暂停。
++    func startQishuiScene(_ scene: QishuiListeningScene, initialTracks: [Track]) {
++        beginPlaybackIntent()
++        guard !initialTracks.isEmpty else { return }
++        initialTracks.forEach { ExtraPlatformRouter.shared.restore($0) }
++        recordRecent(PlayContext(kind: .fm, id: 0, name: scene.title))
++        activeQishuiScene = scene
++        var seed = QishuiMusicAPI.shared.feedState(.scene(scene))
++        seed.requestCount = 1
++        qishuiFeedState = seed
++        isFMMode = true
++        fmRequestID = nil
++        shuffleEnabled = false
++        repeatMode = .off
++        queue = []
++        shuffledQueue = []
++        playNextList = []
++        currentIndex = -1
++        source = .none
++        fmUpcoming = initialTracks
++        Task { await fmAdvance() }
++    }
++
+     func fmNext() {
+         beginPlaybackIntent()
+         guard isFMMode else { return }
+@@ -699,13 +728,52 @@ final class PlayerService: ObservableObject {
+         beginPlaybackIntent()
+         guard isFMMode, let track = currentTrack else { return }
+         let scope = offlineAccountScope
++        let isCustomScene = activeQishuiScene != nil || ExtraPlatformAuthStore.shared.activePlatform != nil
+         Task {
+             await fmAdvance()
+-            guard scope == offlineAccountScope, !QQMusicAuth.shared.isActivePlatform else { return }
++            guard scope == offlineAccountScope, !QQMusicAuth.shared.isActivePlatform, !isCustomScene else { return }
+             try? await MusicAPI.fmTrash(id: track.id)
+         }
+     }
+ 
++    private func fetchNextFMTracks() async -> [Track]? {
++        if let scene = activeQishuiScene {
++            guard ExtraPlatformAuthStore.shared.activePlatform == .qishui else { return nil }
++            let state = qishuiFeedState ?? {
++                var s = QishuiMusicAPI.shared.feedState(.scene(scene))
++                s.requestCount = 1
++                return s
++            }()
++            let ticket = MusicProviderContext.shared.ticket
++            let played = [QishuiPlayedMedia(track: currentTrack, position: progress)].compactMap { $0 }
++            if let page = try? await QishuiMusicAPI.shared.feedPage(state, played: played),
++               MusicProviderContext.shared.ticket == ticket {
++                qishuiFeedState = page.state
++                let mapped = ExtraPlatformRouter.shared.tracks(page.songs)
++                if !mapped.isEmpty { return mapped }
++            }
++            return try? await ExtraPlatformRouter.shared.qishuiSceneTracks(scene)
++        }
++        if QQMusicAuth.shared.isActivePlatform {
++            let qqTracks = await QQMusicAuth.shared.fetchFMTracks()
++            return qqTracks.isEmpty ? nil : qqTracks
++        }
++        return try? await MusicAPI.personalFM()
++    }
++
++    private func appendFMTracks(_ more: [Track]) {
++        guard !more.isEmpty else { return }
++        var seen = Set(fmUpcoming.map(\.id))
++        if let cur = currentTrack?.id { seen.insert(cur) }
++        let fresh = more.filter { seen.insert($0.id).inserted }
++        if !fresh.isEmpty {
++            fmUpcoming.append(contentsOf: fresh)
++        } else {
++            let fallback = more.filter { $0.id != currentTrack?.id }
++            fmUpcoming.append(contentsOf: fallback.isEmpty ? more : fallback)
++        }
++    }
++
+     private func fmAdvance() async {
+         guard isFMMode, fmRequestID == nil else { return }
+         if usesOfflineQueue {
+@@ -725,13 +793,7 @@ final class PlayerService: ObservableObject {
+         if fmUpcoming.isEmpty {
+             for attempt in 0..<3 {
+                 guard isCurrent(generation) else { return }
+-                let tracks: [Track]?
+-                if QQMusicAuth.shared.isActivePlatform {
+-                    let qqTracks = await QQMusicAuth.shared.fetchFMTracks()
+-                    tracks = qqTracks.isEmpty ? nil : qqTracks
+-                } else {
+-                    tracks = try? await MusicAPI.personalFM()
+-                }
++                let tracks = await fetchNextFMTracks()
+                 guard isCurrent(generation) else { return }
+                 if let tracks, !tracks.isEmpty {
+                     fmUpcoming = tracks
+@@ -749,12 +811,14 @@ final class PlayerService: ObservableObject {
+         pendingAutoAdvance = true
+         startPlaying(track)
+         fmRequestID = nil
+-        if fmUpcoming.isEmpty {
++        if fmUpcoming.count <= 2 {
+             let playingGeneration = resolveGeneration
+-            let more = try? await MusicAPI.personalFM()
++            let sceneSnapshot = activeQishuiScene
++            let more = await fetchNextFMTracks()
+             guard fmRequestID == nil, isFMMode, scope == offlineAccountScope, !Task.isCancelled,
+-                  playingGeneration == resolveGeneration, fmUpcoming.isEmpty, let more else { return }
+-            fmUpcoming.append(contentsOf: more)
++                  playingGeneration == resolveGeneration, activeQishuiScene == sceneSnapshot,
++                  let more, !more.isEmpty else { return }
++            appendFMTracks(more)
+         }
+     }
+ 
+@@ -2233,6 +2297,8 @@ final class PlayerService: ObservableObject {
+         borrowedPlatform = nil
+         isTrial = false
+         isFMMode = false
++        activeQishuiScene = nil
++        qishuiFeedState = nil
+         fmUpcoming = []
+         fmRequestID = nil
+         lyrics = nil
+diff --git a/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift b/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
+index 045ef5e..930fbea 100644
+--- a/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
++++ b/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
+@@ -177,11 +177,7 @@ final class QishuiHomeViewModel: ObservableObject {
+                 let songs = try await ExtraPlatformRouter.shared.qishuiSceneTracks(scene)
+                 guard !songs.isEmpty else { return }
+                 activeSceneMode = scene.mode
+-                PlayerService.shared.play(
+-                    tracks: songs,
+-                    source: .none,
+-                    context: PlayContext(kind: .fm, id: 0, name: scene.title)
+-                )
++                PlayerService.shared.startQishuiScene(scene, initialTracks: songs)
+             } catch {
+                 if !(error is CancellationError) { scenesError = error.localizedDescription }
+             }

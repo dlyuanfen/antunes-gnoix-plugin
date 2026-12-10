@@ -5,7 +5,7 @@
 # 就能生成 AntunesPlugin.xcodeproj。GitHub Actions 工作流也是这么干的。
 #
 # 目录布局（与 README 一致，三个仓库平级）：
-#   <workspace>/Antunes                  # Anyu1014/Antunes，branch 3.4
+#   <workspace>/Antunes                  # Anyu1014/Antunes，branch 3.1
 #   <workspace>/Gnoix                    # oilycn/Gnoix，main
 #   <workspace>/antunes-gnoix-plugin     # 本仓库（project.yml 所在目录）
 #
@@ -67,15 +67,6 @@ targets:
     platform: iOS
     sources:
       - path: Sources/AntunesPlugin
-    # 汽水验证 React 与听歌模式图标：KumoneCore 是静态链进本 framework 的，
-    # SwiftPM 不会把 Kumone_KumoneCore.bundle 嵌进来，补丁里的代码一旦访问
-    # Bundle.module 就会 fatalError（QishuiBundle.patch 说明）。所以把上游
-    # 这两组资源直接拷进仓库（Resources/QishuiVerificationAssets、
-    # Resources/QishuiModeIcons），声明为本 target 的 resources；目录以
-    # 文件夹引用原样拷进 framework，补丁改从 framework bundle 里找。
-    resources:
-      - path: Resources/QishuiVerificationAssets
-      - path: Resources/QishuiModeIcons
     info:
       path: Resources/Info.plist
       # 根因（第 7/8/9 次运行都栽在这里）：XcodeGen 每次生成工程时都会
@@ -93,7 +84,7 @@ targets:
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: AntunesPlugin
         CFBundlePackageType: FMWK
-        CFBundleShortVersionString: "1.0.9"
+        CFBundleShortVersionString: "1.1.0"
         CFBundleSupportedPlatforms:
           - iPhoneOS
         CFBundleVersion: "1"
@@ -134,4 +125,12 @@ targets:
       # KumoneAudioDSP 不写在这里：它是 KumoneCore 内部的 target，
       # 不是 Antunes 包的 product，写了 xcodebuild 会报 Missing package product。
       # KumoneCore 自己的 target 依赖会把它一起链进来。
-    # KumoneCore 的资源（汽水验证图等）由 SwiftPM 包自己带，不用这里再抄。
+    # 汽水验证 React 与听歌模式图标：KumoneCore 是静态链进本 framework 的，
+    # SwiftPM 不会把 Kumone_KumoneCore.bundle 嵌进来，补丁里的代码一旦访问
+    # Bundle.module 就会 fatalError（QishuiFix.patch 说明）。所以把上游
+    # 这两组资源直接拷进仓库（Resources/QishuiVerificationAssets、
+    # Resources/QishuiModeIcons），声明为本 target 的 resources；目录以
+    # 文件夹引用原样拷进 framework，补丁改从 framework bundle 里找。
+    resources:
+      - path: Resources/QishuiVerificationAssets
+      - path: Resources/QishuiModeIcons
