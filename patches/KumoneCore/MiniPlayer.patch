@@ -27,7 +27,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
              ZStack {
                  // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
                  // （见 `renderedTabs` 的注释），露出的也是页面同色而不是窗口白。
-@@ -444,13 +447,13 @@
+@@ -444,13 +447,17 @@
              .environment(\.floatingChromeClearance, clearance)
              .environment(\.miniPlayerFrame, miniPlayerFrame)
              .overlay(alignment: .bottom) {
@@ -41,14 +41,21 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                                           morphNamespace: horizontal ? barGlass : nil)
                              .nowPlayingTransitionSource(in: nowPlayingTransition)
                              .frame(width: horizontal ? playerWidth : nil)
++                            // 插件（v1.0.6）：竖屏时条子右端在小房子胶囊前 4pt 停住
++                            //（胶囊 68pt + 右边距 18pt，条子右边距 = 18 + 68 + 4 = 90pt；
++                            // 外层已有 18pt 内边距，这里再补 72pt）。横屏布局不动。
++                            .padding(.trailing, horizontal ? 0 : 72)
                              // 把播放条中线报给详情页，横屏封面据此决定高度。
-@@ -1162,63 +1166,66 @@
+@@ -1162,63 +1166,69 @@
          } else {
              content
          }
      }
  
      private var content: some View {
++        // 插件（v1.0.6）：条子缩短后内容等比缩小（约 0.78x）：按钮 40→31pt、
++        // 封面 32→25pt、字号同步缩小；按钮高度保持 40pt，条子仍是 48pt 高，
++        // 底边继续和小房子胶囊对齐。歌名改走上游 MarqueeText（见 trackSummary）。
 -        HStack(spacing: 4) {
 +        HStack(spacing: 2) {
              summarySlot
@@ -59,10 +66,11 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                  // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
                  Button(action: player.isFMMode ? player.fmTrash : player.previous) {
                      Image(systemName: player.isFMMode ? "trash" : "backward.fill")
-                         .font(.system(size: 14, weight: .semibold))
+-                        .font(.system(size: 14, weight: .semibold))
++                        .font(.system(size: 11, weight: .semibold))
                          .foregroundStyle(.secondary)
 -                        .frame(width: 44, height: 44)
-+                        .frame(width: 40, height: 40)
++                        .frame(width: 31, height: 40)
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
@@ -72,10 +80,11 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  
              Button(action: player.togglePlayPause) {
                  Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                     .font(.system(size: 15, weight: .bold))
+-                    .font(.system(size: 15, weight: .bold))
++                    .font(.system(size: 12, weight: .bold))
                      .foregroundStyle(.primary)
 -                    .frame(width: 44, height: 44)
-+                    .frame(width: 40, height: 40)
++                    .frame(width: 31, height: 40)
                      .contentShape(Rectangle())
              }
              .buttonStyle(.pressable)
@@ -85,10 +94,11 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
              if !presentation.isInline {
                  Button(action: player.next) {
                      Image(systemName: "forward.fill")
-                         .font(.system(size: 14, weight: .semibold))
+-                        .font(.system(size: 14, weight: .semibold))
++                        .font(.system(size: 11, weight: .semibold))
                          .foregroundStyle(.secondary)
 -                        .frame(width: 44, height: 44)
-+                        .frame(width: 40, height: 40)
++                        .frame(width: 31, height: 40)
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
@@ -99,10 +109,11 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                      showPlaybackQueue = true
                  } label: {
                      Image(systemName: "list.bullet")
-                         .font(.system(size: 16, weight: .semibold))
+-                        .font(.system(size: 16, weight: .semibold))
++                        .font(.system(size: 13, weight: .semibold))
                          .foregroundStyle(.secondary)
 -                        .frame(width: 44, height: 44)
-+                        .frame(width: 40, height: 40)
++                        .frame(width: 31, height: 40)
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
@@ -110,7 +121,64 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                  .accessibilityIdentifier("mini-player-queue")
              }
          }
-         .padding(.leading, 12)
-         .padding(.trailing, 6)
+-        .padding(.leading, 12)
+-        .padding(.trailing, 6)
++        .padding(.leading, 9)
++        .padding(.trailing, 5)
          .padding(.vertical, 4)
          .frame(maxWidth: .infinity)
+@@ -1237,27 +1237,27 @@
+     private func trackSummary(for track: Track?) -> some View {
+-        HStack(alignment: .top, spacing: 8) {
++        HStack(alignment: .top, spacing: 6) {
+             CachedAsyncImage(url: track?.album.picUrl?.resizedImageURL(128))
+                 .frame(
+                     width: artworkSize,
+                     height: artworkSize
+                 )
+                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+                 .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+ 
+             VStack(alignment: .leading, spacing: metadataSpacing) {
+-                Text(track?.name ?? "")
+-                    .font(titleFont)
+-                    .foregroundStyle(.primary)
+-                    .lineLimit(1)
++                // 插件（v1.0.6）：歌名放不下时滚动显示（上游 MarqueeText：
++                // 放得下静态显示，放不下循环滚动 + 两端渐隐）。
++                MarqueeText(text: track?.name ?? "", fontSize: 10, fontWeight: .semibold)
++                    .frame(height: 13)
+ 
+                 Text(track?.artistNames ?? "")
+                     .font(artistFont)
+                     .foregroundStyle(.secondary)
+                     .lineLimit(1)
+             }
+             .frame(maxWidth: .infinity, alignment: .topLeading)
+         }
+         .contentShape(Rectangle())
+         .frame(maxWidth: .infinity, alignment: .leading)
+         .opacity(track == nil ? 0 : 1)
+     }
+@@ -1265,15 +1265,17 @@
+     private var artworkSize: CGFloat {
+-        presentation.isInline ? 28 : 32
++        presentation.isInline ? 28 : 25
+     }
+ 
+     private var titleFont: Font {
+-        .system(size: presentation.isInline ? 10 : 13, weight: .semibold)
++        // 插件（v1.0.6）：标题已改走 MarqueeText（字号 10，见 trackSummary），
++        // 这里只留作字号的单一来源，不再直接用于渲染。
++        .system(size: presentation.isInline ? 10 : 10, weight: .semibold)
+     }
+ 
+     private var artistFont: Font {
+-        .system(size: presentation.isInline ? 8 : 10)
++        .system(size: presentation.isInline ? 8 : 8)
+     }
+ 
+     private var metadataSpacing: CGFloat {
+-        presentation.isInline ? 2 : 3
++        presentation.isInline ? 2 : 2
+     }

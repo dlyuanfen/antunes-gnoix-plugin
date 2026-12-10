@@ -171,7 +171,10 @@ struct AntunesFloatingHomeCapsule: View {
         .accessibilityLabel("导航菜单")
         .floatingHomeGlassCapsule()
         .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 2)
-        .popover(isPresented: $topNav.showAccountSwitcher, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+        // 插件（v1.0.6）：账号弹窗向上弹（arrowEdge: .bottom），
+        // 挂在屏幕底部的胶囊上、向下开会冲出屏幕底边——用户的第 3 个
+        // 账号就是这样被藏在屏幕外面的。向上弹后上面地方够大，全露出来。
+        .popover(isPresented: $topNav.showAccountSwitcher, attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
             AntunesQuickAccountPopover()
         }
     }
@@ -252,6 +255,69 @@ private extension View {
     }
 }
 
+// MARK: - 主页顶部歌词胶囊（v1.0.6）
+//
+// 用户要求：主页大标题「推荐」去掉，空出来的顶栏放一个歌词胶囊，
+// 显示当前唱的这句（黑字）和下一句（灰字），跟着歌走；
+// 没放歌、或这首歌没有歌词时不显示；点一下进已有的完整播放页。
+//
+// 数据（上游现成的，不用新造）：
+//   * PlayerService.lyrics（ParsedLyrics，整首歌词，@Published，
+//     PlayerServiceIOS.swift:191，bridge 在 KumoneCore 模块内可读）；
+//   * PlayerService.lyricsCursor.activeIndex（当前行下标，@Published，
+//     LyricsCursor，播放进度计时器每帧更新，PlayerServiceIOS.swift:164）；
+//   * ParsedLyrics.lines / LyricLine.text（LyricsParser.swift）。
+// 完整播放页就是 player.showNowPlaying = true 打开的 NowPlayingView
+//（本来就带歌词页，IOSMainWindow.swift:209 全屏 cover），不另造播放器。
+
+struct AntunesHomeLyricsCapsule: View {
+
+    @ObservedObject private var player = PlayerService.shared
+    @ObservedObject private var cursor = PlayerService.shared.lyricsCursor
+
+    init() {}
+
+    var body: some View {
+        if let pair = lyricPair {
+            Button(action: { player.showNowPlaying = true }) {
+                VStack(spacing: 6) {
+                    Text(pair.current)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(pair.next)
+                        .font(.system(size: 15))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+            }
+            .buttonStyle(.plain)
+            .floatingHomeGlassCapsule()
+            .padding(.horizontal, 18)
+            .padding(.top, 8)
+            .accessibilityLabel("歌词，打开正在播放")
+        }
+    }
+
+    /// 当前行 + 下一行（都跳过空行，纯音乐间奏不占一行）。
+    /// 缺任一条件时返回 nil，胶囊不显示。
+    private var lyricPair: (current: String, next: String)? {
+        guard player.currentTrack != nil,
+              let lyrics = player.lyrics,
+              !lyrics.lines.isEmpty else { return nil }
+        let lines = lyrics.lines
+        let start = cursor.activeIndex ?? 0
+        guard lines.indices.contains(start) else { return nil }
+        // 还没唱到第一句时（activeIndex 为 nil），从第一句开始显示。
+        guard let currentIdx = lines[start...].firstIndex(where: { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }) else { return nil }
+        // 最后一句没有下一句时，第二行留空，胶囊不突然消失。
+        let nextIdx = lines[(currentIdx + 1)...].firstIndex(where: { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty })
+        return (lines[currentIdx].text, nextIdx.map { lines[$0].text } ?? "")
+    }
+}
+
 // MARK: - 快速切换账号弹窗（从 IOSLibraryView 原样搬过来）
 
 private struct AntunesQuickAccountItem: Identifiable {
@@ -276,47 +342,54 @@ struct AntunesQuickAccountPopover: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
             } else {
-                ForEach(quickAccountItems) { item in
-                    Button(action: item.onSelect) {
-                        HStack(spacing: 10) {
-                            if let avatarURL = item.avatarURL {
-                                CachedAsyncImage(url: avatarURL, animated: false)
-                                    .frame(width: 30, height: 30)
-                                    .clipShape(Circle())
-                            } else {
-                                Image(systemName: "person.crop.circle.fill")
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(width: 30, height: 30)
-                                    .foregroundStyle(.secondary)
-                            }
+                // 插件（v1.0.6）：账号多了能上下滑着看（上限 320pt，约 6 个账号），
+                // 再多也不会被弹窗底边裁掉；三个来源的账号全列出来，不筛选、不截断。
+                ScrollView {
+                    VStack(spacing: 2) {
+                        ForEach(quickAccountItems) { item in
+                            Button(action: item.onSelect) {
+                                HStack(spacing: 10) {
+                                    if let avatarURL = item.avatarURL {
+                                        CachedAsyncImage(url: avatarURL, animated: false)
+                                            .frame(width: 30, height: 30)
+                                            .clipShape(Circle())
+                                    } else {
+                                        Image(systemName: "person.crop.circle.fill")
+                                            .resizable()
+                                            .scaledToFit()
+                                            .frame(width: 30, height: 30)
+                                            .foregroundStyle(.secondary)
+                                    }
 
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.nickname)
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-                                Text(item.platformLabel)
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.nickname)
+                                            .font(.system(size: 14, weight: .semibold))
+                                            .foregroundStyle(.primary)
+                                            .lineLimit(1)
+                                        Text(item.platformLabel)
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
 
-                            Spacer(minLength: 4)
+                                    Spacer(minLength: 4)
 
-                            if item.isActive {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(Theme.accent)
+                                    if item.isActive {
+                                        Image(systemName: "checkmark")
+                                            .font(.system(size: 13, weight: .semibold))
+                                            .foregroundStyle(Theme.accent)
+                                    }
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 9)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }
+                            .buttonStyle(.plain)
                         }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 9)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
-                    .buttonStyle(.plain)
                 }
+                .frame(maxHeight: 320)
             }
         }
         .padding(6)

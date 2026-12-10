@@ -56,3 +56,40 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +            }
          }
          .task(id: scenePhase == .active ? account.authenticatedAccountID : nil) {
+diff --git a/Sources/Kumone/Features/Home/HomeView.swift b/Sources/Kumone/Features/Home/HomeView.swift
+--- a/Sources/Kumone/Features/Home/HomeView.swift
++++ b/Sources/Kumone/Features/Home/HomeView.swift
+@@ -283,7 +283,13 @@
+         } else if showsMultiPlatformFeed {
+             // 多平台形态：推荐页就是按设置顺序排的块列表，当前平台也是其中一块。
++            VStack(spacing: 0) {
++                // 插件（v1.0.6）：大标题「推荐」去掉，空出来的顶栏放歌词胶囊
++                //（当前句黑字 + 下一句灰字，点一下进完整播放页；没放歌或没歌词时不显示）。
++                AntunesHomeLyricsCapsule()
++                ScrollView { HomeFeedBlocksShelf() }
++            }
++                .navigationTitle("")
++                .navigationBarTitleDisplayMode(.inline)
+-            ScrollView { HomeFeedBlocksShelf() }
+-                .navigationTitle("推荐")
+         } else if qqAuth.isLoggedIn && !account.hasAuthCookie {
+             QQHomeView()
+         } else if extraAuth.activePlatform == .qishui && !account.hasAuthCookie {
+@@ -307,10 +307,15 @@
+             } else {
++                VStack(spacing: 0) {
++                    // 插件（v1.0.6）：歌词胶囊放顶栏（同多平台分支）。
++                    AntunesHomeLyricsCapsule()
++                    ScrollView { stateBody(geometry.size) }
++                }
+-                ScrollView { stateBody(geometry.size) }
+             }
+             #else
+             ScrollView { stateBody(geometry.size) }
+             #endif
+         }
+-        .navigationTitle("推荐")
++        .navigationTitle("")
++        .navigationBarTitleDisplayMode(.inline)
+         .task(id: "\(account.authenticatedAccountID ?? -1)|\(account.offlineScope ?? "")") {
+             await model.load(accountID: account.authenticatedAccountID, scope: account.offlineScope, neteaseOnly: neteaseOnly)
