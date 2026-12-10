@@ -50,4 +50,37 @@ if command -v nm >/dev/null 2>&1; then
   echo "entry symbol OK"
 fi
 
+# 4. 汽水验证资源必须在 framework 里（QishuiBundle.patch 的回归检查）：
+#    KumoneCore 静态链进本 framework，SwiftPM 不嵌 Kumone_KumoneCore.bundle，
+#    所以 Bundle.module 在插件里会 fatalError；React 与听歌模式图标改由
+#    framework bundle 提供（project.yml 里 AntunesPlugin target 的 resources）。
+#    缺了构建必须在这里失败，而不是发一个汽水登录就闪退的包。
+python3 - "$TMP/AntunesPlugin.framework" <<'PY'
+import base64, hashlib, os, sys
+fw = sys.argv[1]
+pins = {
+    "react.production.min": "Ipu/TQ50iCCVZBUsZyNJfxrDk0E2yhaEIz0vqI+kFG8=",
+    "react-dom.production.min": "nbMykgB6tsOFJ7OdVmPpdqMFVk4ZsqWocT6issAPUF0=",
+}
+for name, pin in pins.items():
+    found = None
+    for cand in (f"QishuiVerificationAssets/{name}.js", f"{name}.js"):
+        p = os.path.join(fw, cand)
+        if os.path.isfile(p):
+            found = p
+            break
+    assert found, f"Qishui verification asset missing: {name}.js"
+    digest = base64.b64encode(hashlib.sha256(open(found, "rb").read()).digest()).decode()
+    assert digest == pin, f"Qishui asset {name}.js sha256 mismatch"
+icons = []
+for sub in ("QishuiModeIcons", ""):
+    d = os.path.join(fw, sub)
+    if os.path.isdir(d):
+        icons = [f for f in os.listdir(d) if f.endswith(".png")]
+        if icons:
+            break
+assert icons, "QishuiModeIcons missing from framework"
+print(f"Qishui assets OK: 2 React JS (sha256 pinned), {len(icons)} mode icons")
+PY
+
 echo "OK: $PLUGIN"
