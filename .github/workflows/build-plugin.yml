@@ -39,11 +39,11 @@ jobs:
         with:
           path: antunes-gnoix-plugin
 
-      - name: Checkout Antunes 3.4
+      - name: Checkout Antunes 3.1
         uses: actions/checkout@v4
         with:
           repository: Anyu1014/Antunes
-          ref: "3.4"
+          ref: "3.1"
           path: Antunes
 
       - name: Checkout Gnoix (PluginKit)
@@ -78,7 +78,7 @@ jobs:
         run: |
           cp antunes-gnoix-plugin/patches/KumoneCore/AntunesPluginBridge.swift \
              Antunes/Sources/Kumone/AntunesPluginBridge.swift
-          cd Antunes && git apply ../antunes-gnoix-plugin/patches/KumoneCore/KumonePaths.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/TopNav.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/MiniPlayer.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/SettingsManager.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/QishuiLogin.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/QishuiBundle.patch && git diff --stat
+          cd Antunes && git apply ../antunes-gnoix-plugin/patches/KumoneCore/KumonePaths.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/TopNav.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/MiniPlayer.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/SettingsManager.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/QishuiBundle.patch && git diff --stat
 
       - name: Install XcodeGen
         run: brew install xcodegen
