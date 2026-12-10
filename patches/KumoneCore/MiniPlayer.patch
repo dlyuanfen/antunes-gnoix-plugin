@@ -1,10 +1,7 @@
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -405,19 +405,22 @@
-             // 横屏：底栏按 46:54 分，播放控制器右缘落在屏宽的 46%，
-             // 右侧歌词条按同一个 10pt 间距跟过去。18 是外层 .padding(.horizontal,18)。
-             let playerWidth = horizontal
+@@ -408,13 +408,16 @@
                  ? max(240, size.width * 0.46 - 18)
                  : min(316, max(256, (size.width - 36) * 0.36))
              let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
@@ -24,13 +21,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                      ? chromeHeight + (isLandscape ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
                      : Theme.Layout.scrollBreathingMargin)
  
-             ZStack {
-                 // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
-                 // （见 `renderedTabs` 的注释），露出的也是页面同色而不是窗口白。
-@@ -444,13 +447,17 @@
-             .environment(\.floatingChromeClearance, clearance)
-             .environment(\.miniPlayerFrame, miniPlayerFrame)
-             .overlay(alignment: .bottom) {
+@@ -447,12 +450,16 @@
                  Group {
                  if !isReadingConversation {
                  layout {
@@ -46,23 +37,21 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                            // 外层已有 18pt 内边距，这里再补 72pt）。横屏布局不动。
 +                            .padding(.trailing, horizontal ? 0 : 72)
                              // 把播放条中线报给详情页，横屏封面据此决定高度。
-@@ -1162,63 +1166,69 @@
-         } else {
-             content
-         }
+                             .background {
+                                 GeometryReader { proxy in
+@@ -1165,7 +1172,10 @@
      }
  
      private var content: some View {
+-        HStack(spacing: 4) {
 +        // 插件（v1.0.6）：条子缩短后内容等比缩小（约 0.78x）：按钮 40→31pt、
 +        // 封面 32→25pt、字号同步缩小；按钮高度保持 40pt，条子仍是 48pt 高，
 +        // 底边继续和小房子胶囊对齐。歌名改走上游 MarqueeText（见 trackSummary）。
--        HStack(spacing: 4) {
 +        HStack(spacing: 2) {
              summarySlot
                  .accessibilityIdentifier("mini-player-now-playing")
  
- 
-             if !presentation.isInline {
+@@ -1174,43 +1184,46 @@
                  // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
                  Button(action: player.isFMMode ? player.fmTrash : player.previous) {
                      Image(systemName: player.isFMMode ? "trash" : "backward.fill")
@@ -117,7 +106,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-                 .accessibilityLabel("播放列表")
+@@ -1218,8 +1231,8 @@
                  .accessibilityIdentifier("mini-player-queue")
              }
          }
@@ -127,16 +116,17 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +        .padding(.trailing, 5)
          .padding(.vertical, 4)
          .frame(maxWidth: .infinity)
-@@ -1237,27 +1237,27 @@
+     }
+@@ -1235,7 +1248,7 @@
+     }
+ 
      private func trackSummary(for track: Track?) -> some View {
 -        HStack(alignment: .top, spacing: 8) {
 +        HStack(alignment: .top, spacing: 6) {
              CachedAsyncImage(url: track?.album.picUrl?.resizedImageURL(128))
                  .frame(
                      width: artworkSize,
-                     height: artworkSize
-                 )
-                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+@@ -1245,10 +1258,10 @@
                  .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
  
              VStack(alignment: .leading, spacing: metadataSpacing) {
@@ -151,16 +141,9 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  
                  Text(track?.artistNames ?? "")
                      .font(artistFont)
-                     .foregroundStyle(.secondary)
-                     .lineLimit(1)
-             }
-             .frame(maxWidth: .infinity, alignment: .topLeading)
-         }
-         .contentShape(Rectangle())
-         .frame(maxWidth: .infinity, alignment: .leading)
-         .opacity(track == nil ? 0 : 1)
+@@ -1263,19 +1276,21 @@
      }
-@@ -1265,15 +1265,17 @@
+ 
      private var artworkSize: CGFloat {
 -        presentation.isInline ? 28 : 32
 +        presentation.isInline ? 28 : 25
@@ -182,3 +165,5 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 -        presentation.isInline ? 2 : 3
 +        presentation.isInline ? 2 : 2
      }
+ 
+     private var nowPlayingAccessibilityLabel: String {

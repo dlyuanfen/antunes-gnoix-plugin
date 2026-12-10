@@ -1,17 +1,55 @@
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -93,4 +93,9 @@
+@@ -21,8 +21,6 @@
+     }
+ 
+     @State private var selectedTab: IOSTab = .home
+-    @State private var lyricsOpen = true
+-    @AppStorage("bottomBarLyrics") private var bottomBarLyrics = true
+     @AppStorage("tabOrder") private var tabOrder = "home,explore,fm,search,library"
+     @AppStorage("startTab") private var startTab = "library"
+ 
+@@ -84,7 +82,6 @@
+             .modifier(PlaybackLifecycle())
+             .onAppear {
+                 applyStartupTab()
+-                lyricsOpen = bottomBarLyrics
+                 if !usesIPadSidebar { player.startsWithCurrentOfficial = followsCurrentOfficial }
+             }
+             .onChange(of: followsCurrentOfficial) { value in
+@@ -92,6 +89,11 @@
+             }
              .onChange(of: selectedTab) { tab in
                  if tab != .search { previousTab = tab }
 +                // 插件顶部导航：底栏 tab 与共享导航状态双向同步。
 +                AntunesTopNavState.shared.selectedTab = tab
-             }
++            }
 +            .onReceive(AntunesTopNavState.shared.$selectedTab) { tab in
 +                if tab != selectedTab { selectedTab = tab }
-+            }
+             }
              .onChange(of: account.authenticatedAccountID) { _ in
-@@ -490,2 +490,12 @@
+                 homePath.removeAll()
+@@ -101,7 +103,6 @@
+                 libraryPath.removeAll()
+                 iPadPath.removeAll()
+             }
+-            .onChange(of: bottomBarLyrics) { new in lyricsOpen = new }
+             .onChange(of: settings.homeSectionVisibility) { _ in ensureVisibleTab() }
+             .onChange(of: tabOrder) { _ in ensureVisibleTab() }
+             .task(priority: .utility) {
+@@ -398,7 +399,7 @@
+     private func customTabContent(size: CGSize) -> some View {
+         Group {
+             let isLandscape = size.width > size.height && size.width >= 500
+-            let horizontal = isLandscape && player.hasCurrentTrack && (lyricsOpen || !settings.onlyLibrarySection)
++            let horizontal = isLandscape && player.hasCurrentTrack && !settings.onlyLibrarySection
+             let layout = horizontal
+                 ? AnyLayout(HStackLayout(spacing: 10))
+                 : AnyLayout(VStackLayout(spacing: 8))
+@@ -488,6 +489,16 @@
+                 }
+                 }
                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
 +                // 插件悬浮小房子（v1.0.5）：独立胶囊，右下角，和播放条对齐；
 +                // 点小房子向上弹出图标菜单（我的/主页/搜索/账号切换/设置）。
@@ -24,44 +62,451 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                    }
 +                }
                  .background {
-@@ -519,3 +519,4 @@
+                     GeometryReader { geo in
+                         Color.clear.preference(key: InterfaceSizeKey.self, value: geo.size)
+@@ -517,70 +528,24 @@
+                            wrapsGlassContainer: Bool = true) -> some View {
+         let setExpanded: (Bool) -> Void = { tabsExpanded.wrappedValue = $0 }
          let hasTrack = player.hasCurrentTrack
-+        // 插件：底栏导航胶囊已取消（改走右下角悬浮小房子），这里只留歌词条。
 -        let showsNav = !settings.onlyLibrarySection
+-        let lyricSlot = lyricsOpen && hasTrack
+-        // Android: the avatar only ever replaces the strip in the lyric state
+-        // (`lyricsBar && t && !tabsExpanded`). With no lyric strip there is
+-        // nothing to fold into, so the strip is what shows — and, being the
+-        // only thing in the row, it sits centred.
+-        let expanded = showsNav && (tabsExpanded.wrappedValue || !lyricSlot)
+-        let folded = showsCollapsedLyric(tabBarExpanded: tabsExpanded.wrappedValue)
+-
+-        // Android: `.tab-row{flex:0 0 auto}` keeps the pill at the width its
+-        // labels ask for; with the lyrics open it collapses to the avatar's
+-        // 64pt, and with four or more tabs the strip folds to its「词」circle.
++        // 插件：底栏导航胶囊已取消（改走右下角悬浮小房子）；底栏歌词条已移除。
 +        let showsNav = !settings.onlyLibrarySection && !AntunesTopNavState.topNavEnabled
-         let lyricSlot = lyricsOpen && hasTrack
-@@ -734,3 +734,6 @@
++        let expanded = showsNav && tabsExpanded.wrappedValue
++
+         let navWidth: CGFloat = {
+             guard showsNav else { return 0 }
+-            guard lyricSlot else { return min(intrinsicTabWidth, width) }
+-            if expanded {
+-                return folded ? max(0, width - 74) : min(intrinsicTabWidth, max(0, width - 74))
+-            }
+-            return 64
+-        }()
+-
+-        let lyricWidth: CGFloat = {
+-            guard lyricSlot else { return 0 }
+-            guard showsNav else { return width }
+-            return max(0, width - navWidth - 10)
++            return min(intrinsicTabWidth, width)
+         }()
+ 
+         // 展开后的目标宽度。标签胶囊按这个宽度排版，胶囊本身再跟着动画长出来，
+         // 这样每一帧都不需要重排图标，也就不会出现从屏幕外滑进来的残影。
+         let navTargetWidth: CGFloat = {
+             guard showsNav else { return 0 }
+-            guard lyricSlot else { return min(intrinsicTabWidth, width) }
+-            return folded ? max(0, width - 74) : min(intrinsicTabWidth, max(0, width - 74))
++            return min(intrinsicTabWidth, width)
+         }()
+ 
+         // A persistent glass shell avoids crossfading two material snapshots during collapse.
+         let row = HStack(spacing: 10) {
+-            if lyricSlot {
+-                ZStack(alignment: .leading) {
+-                    LyricStripPill(morphing: morphing)
+-                        .opacity(folded ? 0 : 1)
+-                        .animation(nil, value: folded)
+-                        .allowsHitTesting(!folded && tabsExpanded.wrappedValue)
+-                        .accessibilityHidden(folded)
+-
+-                    collapsedLyricButton(setExpanded: setExpanded)
+-                        .opacity(folded ? 1 : 0)
+-                        .animation(nil, value: folded)
+-                        .allowsHitTesting(folded)
+-                        .accessibilityHidden(!folded)
+-                }
+-                .frame(width: lyricWidth, height: 64, alignment: .leading)
+-                // 宽度动画期间只保留胶囊内的内容，别画到屏幕边上。
+-                .clipShape(Capsule(style: .continuous))
+-                // 整块玻璃都吃点击：否则点在歌词文字的留白上会穿到下面的歌单。
+-                .contentShape(Capsule(style: .continuous))
+-                .nativeGlassCapsule()
+-                .glassMorphID("lyric", in: barGlass)
+-                // 仅在板块展开时点歌词条才收起板块；歌词已展开时不触发状态变更。
+-                .onTapGesture {
+-                    if !folded && tabsExpanded.wrappedValue { setExpanded(false) }
+-                }
+-            }
+-
+             if showsNav {
+                 if #available(iOS 26.0, *) {
+                     // iOS 26+：保持原有 navWidth × 64 槽位布局不变；
+@@ -635,38 +600,11 @@
+         }
+         // Without a lyric strip the row holds the tab pill alone; it stays
+         // centred the way it was before the strip existed, as on Android.
+-        .frame(width: width, alignment: lyricSlot ? .leading : .center)
++        .frame(width: width, alignment: .center)
+         // 两颗胶囊之间的空隙也归底栏，别让点击漏到底下的内容上。
+         .background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
+         .animation(barAnimation, value: tabsExpanded.wrappedValue)
+-        .animation(barAnimation, value: lyricsOpen)
+         .animation(barAnimation, value: hasTrack)
+-        .animation(barAnimation, value: folded)
+-    }
+-
+-    /// With four or more tabs the strip has no room left: it folds into a
+-    /// round「词」button, and tapping it brings the strip back.
+-    private func collapsedLyricButton(setExpanded: @escaping (Bool) -> Void) -> some View {
+-        Button {
+-            setExpanded(false)
+-        } label: {
+-            Text("词")
+-                .font(.system(size: 17, weight: .semibold))
+-                .foregroundStyle(Theme.accent)
+-                .frame(width: 64, height: 64)
+-                .overlay {
+-                    Circle().strokeBorder(.white.opacity(resolvedColorScheme == .dark ? 0.08 : 0.22), lineWidth: 0.5)
+-                }
+-        }
+-        .buttonStyle(.plain)
+-        .accessibilityLabel("展开歌词")
+-    }
+-
+-    /// Four or more tabs leave no width for the strip: it folds into a round
+-    /// 「词」button and the pair packs to the right, 10pt apart.
+-    private func showsCollapsedLyric(tabBarExpanded: Bool) -> Bool {
+-        lyricsOpen && player.hasCurrentTrack && tabBarExpanded
+-            && !settings.onlyLibrarySection && visibleTabItems.count >= 4
+     }
+ 
+     private var tabBar: some View {
+@@ -732,6 +670,9 @@
+     }
+ 
      private func isTabEnabled(_ tab: IOSTab) -> Bool {
 +        // 插件：导航只留「主页」和「我的」，精选/漫游/搜索不在底栏出现
 +        //（搜索从小房子菜单进）。
 +        if AntunesTopNavState.topNavEnabled { return tab == .home || tab == .library }
          switch tab {
          case .home: return settings.showHome
-@@ -817,3 +836,6 @@
+         case .explore: return settings.showExplore
+@@ -816,6 +757,9 @@
+         } else {
              // 搜索板块被关掉时 /search 路由不存在，改成在「我的」里推一层。
              libraryPath.appendIfNotCurrent(.search(""))
 +            // 插件（v1.0.5）：推完立刻切到「我的」，否则搜索页藏在不可见的
 +            // 板块里——主页上点搜索没反应，进了我的才跳出来。
 +            selectedTab = .library
          }
-@@ -1770,2 +1792,4 @@
+     }
+ 
+@@ -973,7 +917,7 @@
+         // 打断上一次：它挂的收尾任务立刻作废，本次动作独立成立。
+         morphTask?.cancel()
+ 
+-        // 形变期间把底栏里的逐字擦亮停掉（见 LyricStripPill.morphing）。
++        // 形变期间暂停逐字擦亮（底栏歌词条已移除，形变状态本身保留）。
+         isMorphing = true
+         withAnimation(.timingCurve(0.32, 0.72, 0, 1, duration: morphDuration)) {
+             expanded = next
+@@ -1768,6 +1712,8 @@
+             )
+         }
          .toolbar {
 +            // 插件：工具条已取消（设置、账号切换在小房子菜单里），私信入口移除。
 +            if !AntunesTopNavState.topNavEnabled {
              // 两个按钮放进同一个分组，系统才会把它们并排靠在一起；
-@@ -1813,5 +1835,6 @@
+             // 分两条 ToolbarItem 会被拉开成左右两端。
+             // 搜索按钮只受设置里的「我的页搜索按钮」控制，与底栏「搜索」板块
+@@ -1812,6 +1758,7 @@
+                     }
                      .accessibilityLabel("设置")
                  }
-             }
 +            }
+             }
          }
          .task(id: scenePhase == .active ? account.authenticatedAccountID : nil) {
+@@ -2150,270 +2097,6 @@
+ #endif
+ 
+ 
+-/// 迷你播放器下方的歌词条：两排，整句按宽度折行；逐字进度走过上面那一排时
+-/// 整条上滑一行，下一句顺势接上（和安卓端 `.lyric-bar` 是同一套行为）。
+-private struct LyricStripPill: View {
+-    @EnvironmentObject private var player: PlayerService
+-    @ObservedObject private var lyricsCursor = PlayerService.shared.lyricsCursor
+-    @AppStorage("lyricBarAlignment") private var lyricBarAlignment = "center"
+-
+-    private static let fontSize: CGFloat = 15
+-    private static let rowHeight: CGFloat = 24
+-    private static let sidePadding: CGFloat = 22
+-    private static let font = PlatformFont.systemFont(ofSize: 15, weight: Font.Weight.semibold.platform)
+-
+-    /// 一排：整句，或整句里放得下的一段（与安卓 `lyricPlan` 的 row 同构）。
+-    private struct Row: Identifiable {
+-        let index: Int
+-        let start: TimeInterval
+-        let text: String
+-        let words: [LyricWord]
+-        let line: LyricLine
+-        var id: Int { index }
+-    }
+-
+-    @State private var rows: [Row] = []
+-    /// 当前排。以前由 `TimelineView(.animation(minimumInterval: 1/30))` 每帧算一次，
+-    /// 等于 30fps 重算整列歌词（N 排 Text/KaraokeLine）——玻璃胶囊每秒被重采样 30 次，
+-    /// 真机上就是「歌词卡、点不动」。现在只在换排时改一次。
+-    @State private var cursorIndex = 0
+-    /// 底栏正在展开/收缩的那 0.36 秒。此时胶囊宽度每帧在变、玻璃每帧重采样，
+-    /// 逐字擦亮的 display link 再插一脚就是同一帧里三份活。
+-    var morphing: Bool = false
+-    var body: some View {
+-        content
+-            .frame(height: 64)
+-            .frame(maxWidth: .infinity)
+-            .accessibilityElement(children: .combine)
+-            .accessibilityLabel("歌词：\(currentText)")
+-    }
+-
+-    /// 换排检测：0.1s 足够（歌词最短一排也有几百毫秒），
+-    /// 比 30fps 少 300 倍的 SwiftUI 重算，而肉眼只差最多 0.1s。
+-    private static let cursorTicker = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
+-
+-    private var content: some View {
+-        GeometryReader { geo in
+-            let maxWidth = max(1, geo.size.width - Self.sidePadding * 2)
+-            // 裁剪只隐藏画面；整列歌词上移时也不能拦截胶囊外的触控。
+-            track
+-                .allowsHitTesting(false)
+-                .padding(.horizontal, Self.sidePadding)
+-                .padding(.vertical, max(0, (64 - Self.rowHeight * 2) / 2))
+-                // 只在歌/行数/宽度变化时重排，不在每帧里量字。
+-                .task(id: signature(width: maxWidth)) {
+-                    rows = Self.plan(lines: player.lyrics?.lines ?? [], maxWidth: maxWidth)
+-                    cursorIndex = cursor
+-                }
+-                .onReceive(Self.cursorTicker) { _ in
+-                    // 播放页盖在上面 / 没在播：换排检测没必要跑。
+-                    guard !player.showNowPlaying, player.isPlaying else { return }
+-                    let k = cursor
+-                    if k != cursorIndex { cursorIndex = k }
+-                }
+-                .onChange(of: player.currentTrack?.id) { _ in cursorIndex = 0 }
+-        }
+-    }
+-
+-    private func signature(width: CGFloat) -> String {
+-        "\(player.currentTrack?.id ?? -1)|\(player.lyrics?.lines.count ?? 0)|\(Int(width.rounded()))"
+-    }
+-
+-    /// 视口两排：当前排 + 下一排；当前排换到下一排时整体上移一行。
+-    private var track: some View {
+-        let k = cursorIndex
+-        let from = max(0, min(k - 1, max(0, rows.count - 3)))
+-        let to = min(rows.count - 1, from + 2)
+-        let visible = (from <= to && !rows.isEmpty) ? Array(rows[from...to]) : []
+-        return ZStack(alignment: .top) {
+-            if rows.isEmpty {
+-                Text(placeholderText)
+-                    .font(.system(size: Self.fontSize, weight: .semibold))
+-                    .foregroundStyle(.secondary)
+-                    .frame(maxWidth: .infinity, alignment: rowAlignment)
+-                    .frame(height: Self.rowHeight * 2, alignment: .center)
+-            } else {
+-                VStack(spacing: 0) {
+-                    ForEach(visible) { row in
+-                        rowView(row, isCurrent: row.index == k)
+-                            .frame(maxWidth: .infinity, alignment: rowAlignment)
+-                            .frame(height: Self.rowHeight, alignment: rowAlignment)
+-                    }
+-                }
+-                .modifier(SlideOffset(k: CGFloat(k - from), height: Self.rowHeight))
+-                .frame(maxHeight: .infinity, alignment: .top)
+-            }
+-        }
+-        .frame(height: Self.rowHeight * 2, alignment: .top)
+-        .clipped()
+-        // 只画三排（当前 ±1），换排时内容整体换掉；不再做整列位移动画
+-        // （窗口化之后位移动画等于不动，留着只会多一条 0.34s 的无效事务）。
+-
+-    }
+-
+-    /// 最后一个 `start <= 播放时间` 的排；和安卓的 `k` 一致。
+-    private var cursor: Int {
+-        guard !rows.isEmpty else { return 0 }
+-        let pos = player.livePlaybackTime
+-        var k = 0
+-        for (index, row) in rows.enumerated() where row.start <= pos {
+-            k = index
+-        }
+-        return min(k, rows.count - 1)
+-    }
+-
+-    @ViewBuilder private func rowView(_ row: Row, isCurrent: Bool) -> some View {
+-        if isCurrent, row.words.count > 1 {
+-            KaraokeLyricLine(line: row.line, words: row.words, size: Self.fontSize,
+-                             weight: .semibold, color: .primary,
+-                             alignment: textAlignment,
+-                             // 三条停摆条件：不在播、底栏正在形变、播放页盖在上面。
+-                             // 停下时 `update` 会重绘一次，画面冻在当前进度，落位后接着走。
+-                             playing: player.isPlaying && !morphing && !player.showNowPlaying)
+-        } else {
+-            Text(row.text.isEmpty ? " " : row.text)
+-                .font(.system(size: Self.fontSize, weight: .semibold))
+-                .foregroundStyle(isCurrent ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+-                .lineLimit(1)
+-        }
+-    }
+-
+-    /// 安卓 `lyricPlan`：逐字有的按词折排、没有的按字折排；
+-    /// 每排记自己的开始时间，拆成几排就按几个时间点上移。
+-    private static func plan(lines: [LyricLine], maxWidth: CGFloat) -> [Row] {
+-        guard !lines.isEmpty else { return [] }
+-        var rows: [Row] = []
+-        for (n, line) in lines.enumerated() {
+-            let next = lines.indices.contains(n + 1) ? lines[n + 1] : nil
+-            let words = line.words ?? []
+-
+-            if words.count < 2 {
+-                var chunks: [String] = []
+-                var starts: [Int] = []
+-                var cur = ""
+-                var used: CGFloat = 0
+-                var charsBefore = 0
+-                for ch in line.text {
+-                    let w = measure(String(ch))
+-                    if !cur.isEmpty, used + w > maxWidth {
+-                        chunks.append(cur)
+-                        starts.append(charsBefore)
+-                        charsBefore += cur.count
+-                        cur = ""
+-                        used = 0
+-                    }
+-                    cur.append(ch)
+-                    used += w
+-                }
+-                if !cur.isEmpty {
+-                    chunks.append(cur)
+-                    starts.append(charsBefore)
+-                }
+-                if chunks.isEmpty {
+-                    chunks.append("")
+-                    starts.append(0)
+-                }
+-
+-                // 详情页对没有逐字时间的行是按字数线性擦亮的，
+-                // 所以每排也要按「这排第一个字在一整句里的位置」取时间，
+-                // 而不是把时长按排数均分 —— 否则字对不上。
+-                let span = max(1, (next?.time ?? line.time + 4000) - line.time)
+-                let total = max(1, line.text.count)
+-                for (offset, chunk) in chunks.enumerated() {
+-                    let start = line.time + span * Double(starts[offset]) / Double(total)
+-                    rows.append(Row(index: rows.count,
+-                                    start: start,
+-                                    text: chunk,
+-                                    words: [],
+-                                    line: LyricLine(id: line.id * 100 + offset,
+-                                                    time: start,
+-                                                    end: next?.time ?? line.end,
+-                                                    text: chunk)))
+-                }
+-            } else {
+-                var group: [LyricWord] = []
+-                var used: CGFloat = 0
+-                for word in words {
+-                    let w = measure(word.text)
+-                    if !group.isEmpty, used + w > maxWidth {
+-                        rows.append(piece(group, of: line, index: rows.count))
+-                        group = []
+-                        used = 0
+-                    }
+-                    group.append(word)
+-                    used += w
+-                }
+-                if !group.isEmpty { rows.append(piece(group, of: line, index: rows.count)) }
+-            }
+-        }
+-        return rows
+-    }
+-
+-    private static func piece(_ group: [LyricWord], of line: LyricLine, index: Int) -> Row {
+-        let start = group.first?.start ?? line.time
+-        let text = group.map(\.text).joined()
+-        return Row(index: index,
+-                   start: start,
+-                   text: text,
+-                   words: group,
+-                   line: LyricLine(id: line.id * 100 + index,
+-                                   time: start,
+-                                   end: group.last?.end ?? line.end,
+-                                   text: text,
+-                                   words: group))
+-    }
+-
+-    private static func measure(_ text: String) -> CGFloat {
+-        guard !text.isEmpty else { return 0 }
+-        return (text as NSString).size(withAttributes: [.font: font]).width
+-    }
+-
+-    private var placeholderText: String {
+-        guard let lyrics = player.lyrics else { return "暂无歌词" }
+-        return lyrics.lines.isEmpty ? "纯音乐，请欣赏" : "暂无歌词"
+-    }
+-
+-    private var rowAlignment: Alignment {
+-        switch lyricBarAlignment {
+-        case "center": return .center
+-        case "right": return .trailing
+-        default: return .leading
+-        }
+-    }
+-
+-    private var textAlignment: NSTextAlignment {
+-        switch lyricBarAlignment {
+-        case "center": return .center
+-        case "right": return .right
+-        default: return .left
+-        }
+-    }
+-
+-    private var currentText: String {
+-        let lines = player.lyrics?.lines ?? []
+-        guard let index = lyricsCursor.activeIndex, lines.indices.contains(index) else {
+-            return lines.isEmpty ? "暂无歌词" : (player.currentTrack?.name ?? "")
+-        }
+-        return lines[index].text.isEmpty ? "…" : lines[index].text
+-    }
+-}
+-
+-/// 只让位移参与动画：安卓端的上滑是纯 `translate3d` 过渡，
+-/// 用 `.offset` + 隐式动画会把同层内容的出现/变色也一起淡入。
+-private struct SlideOffset: ViewModifier, Animatable {
+-    var k: CGFloat
+-    let height: CGFloat
+-
+-    var animatableData: CGFloat {
+-        get { k }
+-        set { k = newValue }
+-    }
+-
+-    func body(content: Content) -> some View {
+-        content.offset(y: -k * height)
+-    }
+-}
+-
+ /// 底栏覆盖层报告不受键盘影响的尺寸，不用几何测量包住页面。
+ private struct MiniPlayerFramePreference: PreferenceKey {
+     static var defaultValue: CGRect? = nil
 diff --git a/Sources/Kumone/Features/Home/HomeView.swift b/Sources/Kumone/Features/Home/HomeView.swift
 --- a/Sources/Kumone/Features/Home/HomeView.swift
 +++ b/Sources/Kumone/Features/Home/HomeView.swift
-@@ -283,7 +283,13 @@
+@@ -282,8 +282,14 @@
+             embeddedBody
          } else if showsMultiPlatformFeed {
              // 多平台形态：推荐页就是按设置顺序排的块列表，当前平台也是其中一块。
+-            ScrollView { HomeFeedBlocksShelf() }
+-                .navigationTitle("推荐")
 +            VStack(spacing: 0) {
 +                // 插件（v1.0.6）：大标题「推荐」去掉，空出来的顶栏放歌词胶囊
 +                //（当前句黑字 + 下一句灰字，点一下进完整播放页；没放歌或没歌词时不显示）。
@@ -70,19 +515,19 @@ diff --git a/Sources/Kumone/Features/Home/HomeView.swift b/Sources/Kumone/Featur
 +            }
 +                .navigationTitle("")
 +                .navigationBarTitleDisplayMode(.inline)
--            ScrollView { HomeFeedBlocksShelf() }
--                .navigationTitle("推荐")
          } else if qqAuth.isLoggedIn && !account.hasAuthCookie {
              QQHomeView()
          } else if extraAuth.activePlatform == .qishui && !account.hasAuthCookie {
-@@ -307,10 +307,15 @@
+@@ -305,13 +311,18 @@
+                     landscapeColumn(side: .right, width: geometry.size.width / 2)
+                 }
              } else {
+-                ScrollView { stateBody(geometry.size) }
 +                VStack(spacing: 0) {
 +                    // 插件（v1.0.6）：歌词胶囊放顶栏（同多平台分支）。
 +                    AntunesHomeLyricsCapsule()
 +                    ScrollView { stateBody(geometry.size) }
 +                }
--                ScrollView { stateBody(geometry.size) }
              }
              #else
              ScrollView { stateBody(geometry.size) }
@@ -93,3 +538,120 @@ diff --git a/Sources/Kumone/Features/Home/HomeView.swift b/Sources/Kumone/Featur
 +        .navigationBarTitleDisplayMode(.inline)
          .task(id: "\(account.authenticatedAccountID ?? -1)|\(account.offlineScope ?? "")") {
              await model.load(accountID: account.authenticatedAccountID, scope: account.offlineScope, neteaseOnly: neteaseOnly)
+         }
+diff --git a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
+--- a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
++++ b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
+@@ -23,7 +23,7 @@
+ 
+     @ViewBuilder
+     private var legend: some View {
+-        item("Antunes", color: Theme.accent)
++        item("imusic", color: Theme.accent)
+         item("其他已用", color: .gray.opacity(0.55))
+         item("可用", color: .primary.opacity(0.12))
+     }
+diff --git a/Sources/Kumone/Core/Storage/LoginTransfer.swift b/Sources/Kumone/Core/Storage/LoginTransfer.swift
+--- a/Sources/Kumone/Core/Storage/LoginTransfer.swift
++++ b/Sources/Kumone/Core/Storage/LoginTransfer.swift
+@@ -36,7 +36,7 @@
+         var errorDescription: String? {
+             switch self {
+             case .empty: return "没有可导出的登录数据，请先登录账号。"
+-            case .invalid: return "剪贴板中没有有效的 Antunes 登录数据，或数据版本不受支持。"
++            case .invalid: return "剪贴板中没有有效的 imusic 登录数据，或数据版本不受支持。"
+             case .limit: return AccountSlotPolicy.limitReachedMessage
+             }
+         }
+diff --git a/Sources/Kumone/Core/Sync/SyncRecord.swift b/Sources/Kumone/Core/Sync/SyncRecord.swift
+--- a/Sources/Kumone/Core/Sync/SyncRecord.swift
++++ b/Sources/Kumone/Core/Sync/SyncRecord.swift
+@@ -55,7 +55,7 @@
+         case .downloading: return String(localized: "等待 iCloud 下载")
+         case .identityChanged: return String(localized: "iCloud 账号已更改")
+         case .invalidRecord: return String(localized: "同步数据损坏")
+-        case .newerVersion: return String(localized: "同步数据需要更新版本的 Antunes")
++        case .newerVersion: return String(localized: "同步数据需要更新版本的 imusic")
+         case .accountMismatch: return String(localized: "接续需要登录同一账号")
+         case .loginLocked: return String(localized: "需要输入同步密码")
+         case .wrongPassphrase: return String(localized: "同步密码不正确")
+diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Features/Pages/AboutView.swift
+--- a/Sources/Kumone/Features/Pages/AboutView.swift
++++ b/Sources/Kumone/Features/Pages/AboutView.swift
+@@ -23,7 +23,7 @@
+                     .padding(.top, 24)
+                     .padding(.bottom, 14)
+ 
+-                Text("Antunes")
++                Text("imusic")
+                     .font(.title3.weight(.semibold))
+                 Text("随心而听的第三方聚合音乐客户端")
+                     .font(.subheadline)
+@@ -32,11 +32,11 @@
+                     .padding(.bottom, 20)
+ 
+                 VStack(spacing: 0) {
+-                    infoRow(icon: "person.crop.circle", title: "作者", value: "Anyu")
++                    infoRow(icon: "person.crop.circle", title: "作者", value: "dlyuanfen")
+                     Divider().padding(.leading, 46)
+                     infoRow(icon: "info.circle", title: "当前版本", value: version)
+                     Divider().padding(.leading, 46)
+-                    linkRow(icon: "link", title: "仓库", value: "Anyu1014/Antunes", url: AboutView.repositoryURL)
++                    linkRow(icon: "link", title: "仓库", value: "dlyuanfen/antunes-gnoix-plugin", url: AboutView.repositoryURL)
+                 }
+                 .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+ 
+@@ -55,7 +55,7 @@
+         .compatInlineNavigationTitle()
+     }
+ 
+-    static let repositoryURL = URL(string: "https://github.com/Anyu1014/Antunes")!
++    static let repositoryURL = URL(string: "https://github.com/dlyuanfen/antunes-gnoix-plugin")!
+ 
+     private func linkRow(icon: String, title: String, value: String, url: URL) -> some View {
+         Button {
+diff --git a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift b/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
+--- a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
++++ b/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
+@@ -173,7 +173,7 @@
+                 #endif
+             }
+         } footer: {
+-            Text("Antunes 不提供、也不推荐任何音源，导入的脚本及其访问的服务由你自行选择并承担责任，请遵守所在地法律法规。下载内容仅供个人学习和欣赏，请勿传播。")
++            Text("imusic 不提供、也不推荐任何音源，导入的脚本及其访问的服务由你自行选择并承担责任，请遵守所在地法律法规。下载内容仅供个人学习和欣赏，请勿传播。")
+         }
+         .disabled(presentation.isImporting)
+         .task { await store.loadEnabled() }
+diff --git a/Sources/Kumone/Features/Pages/StorageSpaceView.swift b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
+--- a/Sources/Kumone/Features/Pages/StorageSpaceView.swift
++++ b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
+@@ -48,7 +48,7 @@
+             }
+ 
+             Section {
+-                LabeledContent(model.snapshot?.partial == true ? String(localized: "已统计的 Antunes 占用") : String(localized: "Antunes 占用")) {
++                LabeledContent(model.snapshot?.partial == true ? String(localized: "已统计的 imusic 占用") : String(localized: "imusic 占用")) {
+                     Text(model.snapshot.map { format($0.appBytes) } ?? "—")
+                         .font(.body.weight(.semibold)).monospacedDigit()
+                 }
+diff --git a/Sources/Kumone/Features/Shared/CommentShareCard.swift b/Sources/Kumone/Features/Shared/CommentShareCard.swift
+--- a/Sources/Kumone/Features/Shared/CommentShareCard.swift
++++ b/Sources/Kumone/Features/Shared/CommentShareCard.swift
+@@ -162,7 +162,7 @@
+             }
+             Spacer()
+             Label {
+-                Text(verbatim: "Antunes")
++                Text(verbatim: "imusic")
+             } icon: {
+                 Image(systemName: "music.note")
+             }
+@@ -324,7 +324,7 @@
+         } catch {
+             let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+             saveState = .failed(status == .denied || status == .restricted
+-                ? String(localized: "没有相册权限，请在系统设置中允许 Antunes 添加照片")
++                ? String(localized: "没有相册权限，请在系统设置中允许 imusic 添加照片")
+                 : error.localizedDescription)
+         }
+     }

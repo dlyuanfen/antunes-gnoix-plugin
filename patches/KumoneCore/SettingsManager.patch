@@ -1,7 +1,7 @@
 diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/Core/Storage/SettingsManager.swift
 --- a/Sources/Kumone/Core/Storage/SettingsManager.swift
 +++ b/Sources/Kumone/Core/Storage/SettingsManager.swift
-@@ -699,6 +699,15 @@ final class SettingsManager: ObservableObject {
+@@ -699,11 +699,20 @@
      // MARK: - Per-Account Section Management Persistence
      private var activeSectionAccountKey: String = ""
      private var isApplyingSectionSnapshot = false
@@ -17,7 +17,13 @@ diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/
      private var sectionDefaultsObserver: NSObjectProtocol?
      private static let accountSectionsKey = "settings.accountSections.v1"
      private static let lastActiveSectionAccountKey = "settings.lastActiveSectionAccountKey.v1"
-@@ -849,11 +858,11 @@ final class SettingsManager: ObservableObject {
+     private static let sectionUserDefaultsKeys: [String] = [
+-        "tabOrder", "startTab", "bottomBarLyrics", "lyricBarAlignment",
++        "tabOrder", "startTab",
+         "tabBarShowsLabels", "librarySearchButton",
+         "libraryOrder", "libraryShowsCreatedPlaylists", "libraryShowsCollectedPlaylists",
+         "libraryShowsLiked", "libraryShowsDaily", "libraryShowsRecents", "libraryShowsRank",
+@@ -849,11 +858,11 @@
              if isColdStartSameAccount {
                  all[target] = currentSectionSnapshot()
              } else if let saved = all[target] {
@@ -31,10 +37,12 @@ diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/
                  all[target] = initial
              }
          }
-@@ -865,6 +874,55 @@ final class SettingsManager: ObservableObject {
+@@ -863,6 +872,55 @@
+         if !target.isEmpty {
+             defaults.set(target, forKey: Self.lastActiveSectionAccountKey)
          }
-     }
- 
++    }
++
 +    /// 登录 sheet 打开时由 LoginSheet.onAppear 调用：此后 syncSectionSettings
 +    /// 只记下待应用快照，不立即应用，等 sheet 收起后再说。
 +    func noteLoginSheetPresented() {
@@ -82,8 +90,42 @@ diff --git a/Sources/Kumone/Core/Storage/SettingsManager.swift b/Sources/Kumone/
 +        pendingSectionSnapshot = nil
 +        guard activeSectionAccountKey == pending.key else { return }
 +        applySectionSnapshot(pending.snap)
-+    }
-+
+     }
+ 
      @Published var soundEffectPreset: SoundEffectPreset {
-         didSet {
-             UserDefaults.standard.set(soundEffectPreset.rawValue, forKey: Keys.soundEffectPreset)
+diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
+--- a/Sources/Kumone/Features/Pages/SettingsView.swift
++++ b/Sources/Kumone/Features/Pages/SettingsView.swift
+@@ -61,8 +61,6 @@
+     #endif
+     @AppStorage("tabBarShowsLabels") private var showsTabBarLabels = false
+     @AppStorage("librarySearchButton") private var librarySearchButton = true
+-    @AppStorage("bottomBarLyrics") private var bottomBarLyrics = true
+-    @AppStorage("lyricBarAlignment") private var lyricBarAlignment = "center"
+     @AppStorage("tabOrder") private var tabOrder = "home,explore,fm,search,library"
+     @AppStorage("startTab") private var startTab = "library"
+     @AppStorage(HomeFeed.hiddenSectionsKey) private var hiddenHomeSections = ""
+@@ -792,13 +790,7 @@
+                     }
+                 }
+                 #if os(iOS)
+-                // 与安卓「外观」分组同一顺序：底栏歌词 → 对齐 → 底栏文字 → 我的页搜索按钮。
+-                Toggle("底栏歌词", isOn: $bottomBarLyrics)
+-                Picker("底栏歌词对齐", selection: $lyricBarAlignment) {
+-                    Text("居左").tag("left")
+-                    Text("居中").tag("center")
+-                    Text("居右").tag("right")
+-                }
++                // 与安卓「外观」分组同一顺序：底栏文字 → 我的页搜索按钮。
+                 Toggle("底栏文字", isOn: $showsTabBarLabels)
+                 Toggle("我的页搜索按钮", isOn: $librarySearchButton)
+                 #endif
+@@ -1150,7 +1142,7 @@
+                     HStack {
+                         Text("关于")
+                         Spacer()
+-                        Text("Antunes · \(appVersionAndBuild)")
++                        Text("imusic · \(appVersionAndBuild)")
+                             .foregroundStyle(.secondary)
+                     }
+                 }

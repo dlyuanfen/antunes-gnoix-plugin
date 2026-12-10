@@ -93,14 +93,14 @@ targets:
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: AntunesPlugin
         CFBundlePackageType: FMWK
-        CFBundleShortVersionString: "1.0.6"
+        CFBundleShortVersionString: "1.0.7"
         CFBundleSupportedPlatforms:
           - iPhoneOS
         CFBundleVersion: "1"
         GnoixPluginAPIVersion: 1
         GnoixPluginEntryClass: AntunesPluginEntry
         GnoixPluginID: antunes
-        GnoixPluginName: Antunes
+        GnoixPluginName: imusic
         MinimumOSVersion: "16.0"
         UIDeviceFamily:
           - 1

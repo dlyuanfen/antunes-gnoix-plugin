@@ -21,10 +21,10 @@ public final class AntunesModule: GnoixModule {
     public static var descriptor: GnoixModuleDescriptor {
         GnoixModuleDescriptor(
             id: "antunes",
-            title: "Antunes",
+            title: "imusic",
             iconSystemName: "music.note",
             order: 30,
-            version: "1.0.6"
+            version: "1.0.7"
         )
     }
 
