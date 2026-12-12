@@ -1,5 +1,5 @@
 diff --git a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
-index 1239b76..c291960 100644
+index 1239b76..f4856b7 100644
 --- a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
 +++ b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
 @@ -248,7 +248,12 @@ final class PlayerService: ObservableObject {
@@ -15,7 +15,7 @@ index 1239b76..c291960 100644
          fadeTask?.cancel()
          let target = volume
          guard target > 0 else { return }
-@@ -271,6 +276,372 @@ final class PlayerService: ObservableObject {
+@@ -271,6 +276,457 @@ final class PlayerService: ObservableObject {
          let factor = Float(max(0, remaining / 0.3))
          applyOutputVolume(volume * factor)
      }
@@ -57,6 +57,9 @@ index 1239b76..c291960 100644
 +    private var crossfadeFailedTrackID: Int?
 +    private var crossfadeFadeTask: Task<Void, Never>?
 +    private var crossfadeWatchdogTask: Task<Void, Never>?
++    private var crossfadeHandoffTask: Task<Void, Never>?
++    /// 尾巴已 seek 到接力点并 preroll 预热好，等引擎播到接力点换手。
++    private var crossfadeTailReady = false
 +
 +    private var crossfadeEnabled: Bool {
 +        UserDefaults.standard.object(forKey: "automixCrossfadeEnabled") as? Bool ?? true
@@ -80,7 +83,7 @@ index 1239b76..c291960 100644
 +              isPlaying, !isSwitchingTrack,
 +              !isFMMode, !isTrial, repeatMode != .one,
 +              sleepTimer.state == .inactive, !usesOfflineQueue,
-+              duration > 45, remaining > 0.5, remaining <= crossfadeDuration,
++              duration > 45, remaining > 0.5, remaining <= crossfadeDuration + 2,
 +              let current = currentTrack, current.id != crossfadeFailedTrackID else { return }
 +        // 下一首与当前是同一首（单曲队列循环等）不淡化：尾巴与新歌会读写
 +        // 同一份缓存文件，没必要冒这个险。
@@ -90,6 +93,8 @@ index 1239b76..c291960 100644
 +        guard let nextTrack, nextTrack.id != current.id else { return }
 +
 +        if let flac = flacPlayer {
++            // FLAC 尾巴就是正在播的引擎本身，接力零延迟，不用提前准备。
++            guard remaining <= crossfadeDuration else { return }
 +            flac.onEnded = nil
 +            flac.onReadyToPlay = nil
 +            flac.onError = nil
@@ -107,26 +112,47 @@ index 1239b76..c291960 100644
 +        let position = engine.currentTime()
 +        guard position.isValid, position.seconds.isFinite, position.seconds > 0 else { return }
 +        // 尾巴新建干净 item：不搬旧 item，它的 tap/观察者留在引擎侧随旧
-+        // item 一起释放。先静音 seek，成功才动引擎，失败无损放弃。
++        // item 一起释放。
++        //
++        // 1.2.5 修过渡卡顿/音量坑：旧版 seek 到「当前进度」，seek 期间引擎
++        // 还在往前播，接力时尾巴位置已经落后 seek 耗时那么多，且新 item
++        // 没预热、play() 后还要等缓冲——尾巴没接上、新歌又被压在淡入低
++        // 音量，总音量塌一个坑，内容还重复一截，听感就是卡顿一下。
++        // 新版提前 2 秒准备：尾巴 seek 到 1.6 秒后的接力点并 preroll 预热
++        // 缓冲，引擎播到接力点那一刻才摘引擎、尾巴出声，位置严丝合缝。
++        // 准备没赶上接力点就放弃淡化，引擎原样播完，失败无损。
++        let handoff = CMTime(seconds: position.seconds + 1.6, preferredTimescale: 600)
 +        let tailItem = AVPlayerItem(asset: item.asset)
 +        tailItem.audioMix = nil
 +        let tailItemID = ObjectIdentifier(tailItem)
 +        crossfadePreparing = true
 +        crossfadeGeneration += 1
 +        let generation = crossfadeGeneration
++        tailPlayer.automaticallyWaitsToMinimizeStalling = false
 +        tailPlayer.volume = 0
 +        tailPlayer.replaceCurrentItem(with: tailItem)
-+        tailPlayer.seek(to: position, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
-+            Task { @MainActor in
-+                self?.finishCrossfadePreparation(generation: generation,
-+                                                 tailItemID: tailItemID,
-+                                                 seekFinished: finished)
++        tailPlayer.seek(to: handoff, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
++            guard finished else {
++                Task { @MainActor in
++                    self?.finishCrossfadePreparation(generation: generation,
++                                                     tailItemID: tailItemID,
++                                                     seekFinished: false)
++                }
++                return
++            }
++            // seek 到位后预热缓冲：接力时 play() 立刻出声，不等缓冲。
++            self?.tailPlayer.preroll(atRate: 1) { _ in
++                Task { @MainActor in
++                    self?.finishCrossfadePreparation(generation: generation,
++                                                     tailItemID: tailItemID,
++                                                     seekFinished: true)
++                }
 +            }
 +        }
-+        // seek 迟迟不回来就放弃淡化：引擎 item 还在，正常播完切歌。
++        // 准备迟迟不回来就放弃淡化：引擎 item 还在，正常播完切歌。
 +        crossfadeWatchdogTask?.cancel()
 +        crossfadeWatchdogTask = Task { [weak self] in
-+            try? await Task.sleep(nanoseconds: 2_000_000_000)
++            try? await Task.sleep(nanoseconds: 2_500_000_000)
 +            guard !Task.isCancelled else { return }
 +            await MainActor.run {
 +                guard let self, self.crossfadeGeneration == generation,
@@ -135,10 +161,38 @@ index 1239b76..c291960 100644
 +                self.cancelCrossfade()
 +            }
 +        }
++        // 接力轮询：引擎播到接力点就换尾巴出声。准备还没好就继续等，
++        // 过了接力点 0.25 秒还没好则放弃（位置对不上了，宁可不淡化）。
++        crossfadeHandoffTask?.cancel()
++        crossfadeHandoffTask = Task { [weak self] in
++            while !Task.isCancelled {
++                try? await Task.sleep(nanoseconds: 15_000_000)
++                let done = await MainActor.run { () -> Bool in
++                    guard let self, self.crossfadeGeneration == generation else { return true }
++                    if self.crossfadePreparing {
++                        // 还在 seek/preroll：引擎已越过接力点太多就放弃。
++                        if self.engine.currentTime().seconds > handoff.seconds + 0.25 {
++                            self.crossfadeFailedTrackID = self.currentTrack?.id
++                            self.cancelCrossfade()
++                            return true
++                        }
++                        return false
++                    }
++                    guard self.crossfadeTailReady else { return true }
++                    if self.engine.currentTime().seconds >= handoff.seconds - 0.03 {
++                        self.performCrossfadeHandoff(generation: generation,
++                                                      tailItemID: tailItemID)
++                        return true
++                    }
++                    return false
++                }
++                if done { return }
++            }
++        }
 +    }
 +
-+    /// 尾巴 seek 回来了：成功才摘引擎 item、尾巴出声、提前切歌；
-+    /// 失败就收掉尾巴，引擎原样继续播，本曲不再重试。
++    /// 尾巴 seek+preroll 回来了：只标记就绪，等接力轮询在引擎播到接力点
++    /// 时换尾巴出声；失败就收掉尾巴，引擎原样继续播，本曲不再重试。
 +    private func finishCrossfadePreparation(generation: Int, tailItemID: ObjectIdentifier,
 +                                            seekFinished: Bool) {
 +        guard crossfadePreparing, crossfadeGeneration == generation else { return }
@@ -150,11 +204,28 @@ index 1239b76..c291960 100644
 +            cancelCrossfade()
 +            return
 +        }
++        crossfadeTailReady = true
++    }
++
++    /// 接力点到了：摘引擎 item、尾巴满音量出声、提前切歌。尾巴已在接力点
++    /// 预热好，play() 立刻出声，与引擎摘除同一时刻，总音量不断档。
++    private func performCrossfadeHandoff(generation: Int, tailItemID: ObjectIdentifier) {
++        guard crossfadeGeneration == generation, crossfadeTailReady,
++              isPlaying, !isSwitchingTrack,
++              engine.currentItem != nil,
++              tailPlayer.currentItem.map { ObjectIdentifier($0) } == tailItemID else {
++            if crossfadeGeneration == generation {
++                crossfadeFailedTrackID = currentTrack?.id
++                cancelCrossfade()
++            }
++            return
++        }
++        crossfadeTailReady = false
 +        stashTailLeases()
-+        engine.pause()
-+        engine.replaceCurrentItem(with: nil)
 +        tailPlayer.volume = volume
 +        tailPlayer.play()
++        engine.pause()
++        engine.replaceCurrentItem(with: nil)
 +        observeTailEnd()
 +        armCrossfadeAndAdvance()
 +    }
@@ -162,6 +233,10 @@ index 1239b76..c291960 100644
 +    /// 武装并提前走正常自动切歌；advance 没真正发生时保留尾巴继续播，
 +    /// 尾巴播完由结束回调正常切歌，绝不留静音空窗。
 +    private func armCrossfadeAndAdvance() {
++        // 新歌装载路径是 engine.play() 后才 fadeIn()：先把引擎音量压到 0，
++        // 新歌静音起播、淡化再抬起来，避免满音量响一下又被压回 0 的台阶。
++        // 取消/看门狗/失败跳歌都会经 cancelCrossfade 恢复音量。
++        applyOutputVolume(0)
 +        crossfadeArmed = true
 +        crossfadeAdvanceInFlight = true
 +        crossfadeGeneration += 1
@@ -250,14 +325,19 @@ index 1239b76..c291960 100644
 +        fadeTask?.cancel()
 +        crossfadeFadeTask?.cancel()
 +        let equalPower = crossfadeEqualPower
-+        let steps = max(1, Int(fade / 0.03))
 +        applyOutputVolume(0)
 +        maybeSkipQuietIntro(generation: generation)
++        // 按真实流逝时间算进度、16ms 一步：旧版固定步数+sleep 累积漂移，
++        // 切歌瞬间主线程忙（歌词/封面/频谱）时步进被拖住又连跳，听感台阶。
++        let fadeStart = ContinuousClock.now
 +        crossfadeFadeTask = Task { [weak self] in
-+            for step in 1...steps {
-+                try? await Task.sleep(nanoseconds: 30_000_000)
++            while !Task.isCancelled {
++                try? await Task.sleep(nanoseconds: 16_000_000)
 +                guard !Task.isCancelled else { return }
-+                let x = Float(step) / Float(steps)
++                let elapsed = fadeStart.duration(to: ContinuousClock.now)
++                let elapsedSeconds = Double(elapsed.components.seconds)
++                    + Double(elapsed.components.attoseconds) / 1e18
++                let x = Float(min(1, max(0, elapsedSeconds / fade)))
 +                let inGain = equalPower ? sin(x * Float.pi / 2) : x
 +                let outGain = equalPower ? cos(x * Float.pi / 2) : (1 - x)
 +                let alive = await MainActor.run { () -> Bool in
@@ -268,7 +348,9 @@ index 1239b76..c291960 100644
 +                    return true
 +                }
 +                if !alive { return }
++                if x >= 1 { break }
 +            }
++            guard !Task.isCancelled else { return }
 +            await MainActor.run {
 +                guard let self, self.crossfadeGeneration == generation else { return }
 +                self.crossfadeFading = false
@@ -313,6 +395,9 @@ index 1239b76..c291960 100644
 +        crossfadeFadeTask = nil
 +        crossfadeWatchdogTask?.cancel()
 +        crossfadeWatchdogTask = nil
++        crossfadeHandoffTask?.cancel()
++        crossfadeHandoffTask = nil
++        crossfadeTailReady = false
 +        stopCrossfadeTail()
 +        applyOutputVolume(volume)
 +    }
@@ -388,7 +473,7 @@ index 1239b76..c291960 100644
      private var pendingAudioResourceLoader: CachingAudioResourceLoader?
      private var audioCacheLease: UUID?
      private var statusObservation: NSKeyValueObservation?
-@@ -393,10 +764,13 @@ final class PlayerService: ObservableObject {
+@@ -393,10 +849,13 @@ final class PlayerService: ObservableObject {
                      self.progress = seconds
                      NowPlayingManager.shared.updateElapsed(seconds, rate: self.isPlaying ? 1 : 0)
                  }
@@ -404,7 +489,7 @@ index 1239b76..c291960 100644
                  }
                  if self.isPlaying, self.lastPlaybackCheckpoint.duration(to: .now) >= .seconds(20) {
                      self.persistState()
-@@ -438,6 +812,7 @@ final class PlayerService: ObservableObject {
+@@ -438,6 +897,7 @@ final class PlayerService: ObservableObject {
                let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
          switch type {
          case .began:
@@ -412,7 +497,7 @@ index 1239b76..c291960 100644
              wasPlayingBeforeInterruption = isPlaying
              if isPlaying {
                  // The system already silenced us; sync our state and UI.
-@@ -550,6 +925,7 @@ final class PlayerService: ObservableObject {
+@@ -550,6 +1010,7 @@ final class PlayerService: ObservableObject {
  
      func pause() {
          beginPlaybackIntent()
@@ -420,7 +505,7 @@ index 1239b76..c291960 100644
          fmRequestID = nil
          engine.pause()
          flacPlayer?.pause()
-@@ -596,6 +972,7 @@ final class PlayerService: ObservableObject {
+@@ -596,6 +1057,7 @@ final class PlayerService: ObservableObject {
      }
  
      func seek(to seconds: TimeInterval, completion: (@MainActor () -> Void)? = nil) {
@@ -428,7 +513,7 @@ index 1239b76..c291960 100644
          if let flacPlayer {
              flacPlayer.seek(to: seconds)
              progress = seconds
-@@ -1073,6 +1450,13 @@ final class PlayerService: ObservableObject {
+@@ -1073,6 +1535,13 @@ final class PlayerService: ObservableObject {
  
      private func startPlaying(_ track: Track,
                                localLease: OfflinePlaybackLease? = nil, resumeAt: TimeInterval = 0, quality: AudioQuality? = nil) {
@@ -442,7 +527,7 @@ index 1239b76..c291960 100644
          ExtraPlatformRouter.shared.restore(track)
          cachedStreamInUse = false
          // 只保留属于这一首的缓存地址（续播时由 autoResumeOnLaunchIfNeeded 预先放进来）。
-@@ -1543,6 +1927,7 @@ final class PlayerService: ObservableObject {
+@@ -1543,6 +2012,7 @@ final class PlayerService: ObservableObject {
          if isPlaying {
              engine.play()
              scrobbleStartIfNeeded()
@@ -450,7 +535,7 @@ index 1239b76..c291960 100644
          } else {
              endBackgroundTransitionTask()
          }
-@@ -2068,7 +2453,10 @@ final class PlayerService: ObservableObject {
+@@ -2068,7 +2538,10 @@ final class PlayerService: ObservableObject {
                  guard seconds.isFinite else { return }
                  if self.isPlaying, self.duration > 3 {
                      let remaining = self.duration - seconds

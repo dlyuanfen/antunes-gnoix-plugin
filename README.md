@@ -1,9 +1,9 @@
 # imusic — Antunes 的 Gnoix 插件版
 
 把 Anyu1014/Antunes（聚合音乐客户端：网易云 / QQ / 酷狗 / 汽水 / 波点）
-做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.2.4**。
+做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.2.5**。
 
-## 1.2.4 是什么
+## 1.2.5 是什么
 
 修复 1.2.3 交叉淡化过渡点闪退：尾巴播放器改用同一 asset 新建干净
 item（不再搬运挂着频谱/EQ tap 的旧 item），静音 seek 成功才切歌，
