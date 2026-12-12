@@ -1,14 +1,16 @@
 # imusic — Antunes 的 Gnoix 插件版
 
 把 Anyu1014/Antunes（聚合音乐客户端：网易云 / QQ / 酷狗 / 汽水 / 波点）
-做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.2.0**。
+做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.2.1**。
 
-## 1.2.0 是什么
+## 1.2.1 是什么
 
 基于 Antunes **3.6** 重新移植，功能与界面保持上游原样，只改两处：
 
-1. **底部两排互换**：导航排（词按钮 + 四图标胶囊）在上，迷你播放栏贴最底
-   （竖屏；横屏保持上游的左右布局）。
+1. **底部导航折叠**：迷你播放栏贴最底；竖屏导航折叠成播放栏上方右端的
+   玻璃圆钮（当前板块原生图标），点一下向上弹出竖排胶囊选板块，
+   点选/点外自动收起，不再占一整排挡内容（横屏保持上游左右布局；
+   歌词条开启时歌词胶囊仍占一排）。
 2. **关于页**：作者 dlyuanfen、仓库指向本仓库、软件名 imusic、
    版本号读插件 framework 的 Info.plist。
 
@@ -21,7 +23,7 @@
 |---|---|
 | `KumonePaths.patch` | 存储重定向：`KumonePaths.overrideApplicationSupport` 注入宿主 dataDirectory（本身、不拼子目录，保旧数据落点）；存储统计只算插件目录；下载镜像加 `imusic/` 命名空间 |
 | `QishuiFix.patch` | 汽水防崩：`Bundle.module`（插件里求值即 fatalError）改 `Bundle(for:)` 从 framework 根目录找验证 JS 与模式图标 |
-| `BottomSwap.patch` | 底部互换：`IOSMainWindow` 两块抽成 slot 函数、竖屏导航在上播放栏在下；`bottomOffset` 改 Theme 的 bottomMargin（6）避开宿主底栏；横屏不再锚物理屏幕底；两个歌单详情页定位按钮 clearance 取整组 chrome |
+| `BottomSwap.patch` | 底部互换+导航折叠：`IOSMainWindow` 两块抽成 slot 函数、竖屏播放栏贴底、导航折叠为右下圆钮向上弹出竖排胶囊（`FoldedNavSlot`）、clearance 按实际占位减小；`bottomOffset` 改 Theme 的 bottomMargin（6）避开宿主底栏；横屏不再锚物理屏幕底；两个歌单详情页定位按钮 clearance 取整组 chrome |
 | `About.patch` | 关于页作者/仓库/名字/版本来源；去掉上游交流群行；图标换系统符号（上游 AboutIcon 不在 framework 里） |
 | `AntunesPluginBridge.swift` | 不是补丁：拷进 `Antunes/Sources/Kumone/`，在 KumoneCore 内部暴露存储注入/设置页/播放检查点/暂停 + 两个专辑详情构造器 |
 

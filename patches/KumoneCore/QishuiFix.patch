@@ -40,3 +40,139 @@ diff --git a/Sources/Kumone/Features/Pages/ListeningModeCard.swift b/Sources/Kum
              Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:)),
          ]
          for bundle in candidates.compactMap({ $0 }) {
+diff --git a/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift b/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
+index be77d7a..6663ee9 100644
+--- a/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
++++ b/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
+@@ -229,38 +229,29 @@ struct QishuiHomeView: View {
+ 
+     private var listeningModesSection: some View {
+         let scenes = model.scenes.isEmpty ? QishuiListeningScene.preferences : model.scenes
+-        let rows = 4
+-        let columns = max(1, (scenes.count + rows - 1) / rows)
++        // 简单宫格（imusic 1.1.0 样式）：选中块绿色填充，未选中浅灰底。
++        // 没在播汽水模式时默认选中「默认推荐」，与旧版初始态一致。
++        let selectedMode = (player.isFMMode ? player.activeQishuiScene?.mode : nil)
++            ?? QishuiListeningScene.defaultRecommendation.mode
+         return VStack(alignment: .leading, spacing: 12) {
+             SectionHeader(title: "听歌模式")
+                 .padding(.horizontal, Theme.Layout.contentInset)
+ 
+-            ScrollView(.horizontal, showsIndicators: false) {
+-                LazyHStack(alignment: .top, spacing: 10) {
+-                    ForEach(0..<columns, id: \.self) { column in
+-                        VStack(spacing: 10) {
+-                            ForEach(scenes.dropFirst(column * rows).prefix(rows)) { scene in
+-                                ListeningModeCard(
+-                                    title: scene.title,
+-                                    mode: scene.mode,
+-                                    icon: modeIcon(for: scene.mode),
+-                                    status: modeStatus(of: scene)
+-                                ) {
+-                                    player.startFM(platform: .qishui, scene: scene)
+-                                }
+-                            }
+-                        }
++            LazyVGrid(
++                columns: [GridItem(.adaptive(minimum: 84, maximum: 120), spacing: 10)],
++                spacing: 10
++            ) {
++                ForEach(scenes) { scene in
++                    QishuiListeningModeTile(
++                        title: scene.title,
++                        systemImage: Self.modeSymbol(for: scene.mode),
++                        isSelected: selectedMode == scene.mode
++                    ) {
++                        player.startFM(platform: .qishui, scene: scene)
+                     }
+                 }
+-                .padding(.horizontal, Theme.Layout.contentInset)
+             }
+-            #if os(macOS)
+-            .task {
+-                if modeIcons.isEmpty {
+-                    modeIcons = await ListeningModeIcons.thumbnails.value
+-                }
+-            }
+-            #endif
++            .padding(.horizontal, Theme.Layout.contentInset)
+ 
+             if let error = model.scenesError {
+                 HStack(spacing: 10) {
+@@ -273,23 +264,16 @@ struct QishuiHomeView: View {
+         }
+     }
+ 
+-    #if os(macOS)
+-    @State private var modeIcons: [String: CGImage] = [:]
+-    #endif
+-
+-    private func modeIcon(for mode: String) -> Image {
+-        #if os(macOS)
+-        ListeningModeIcons.image(for: mode, in: modeIcons)
+-        #else
+-        ListeningModeIcons.image(for: mode)
+-        #endif
+-    }
+-
+-    private func modeStatus(of scene: QishuiListeningScene) -> ListeningModeCard.Status {
+-        if player.isFMMode, player.activeQishuiScene?.mode == scene.mode {
+-            return player.isBuffering ? .loading : .current(isPlaying: player.isPlaying)
++    /// 简单图标：默认星光、熟悉爱心、新鲜叶子，其余音符（imusic 1.1.0 样式）。
++    private static func modeSymbol(for mode: String) -> String {
++        let prefix = "scene_mode_"
++        let name = mode.hasPrefix(prefix) ? String(mode.dropFirst(prefix.count)) : mode
++        switch name {
++        case "default": return "sparkles"
++        case "familiar": return "heart.fill"
++        case "fresh": return "leaf.fill"
++        default: return "music.note"
+         }
+-        return .idle
+     }
+ 
+     private var toplistsSection: some View {
+@@ -1349,3 +1333,43 @@ private struct ExtraCoverCard: View {
+         .contentShape(Rectangle())
+     }
+ }
++
++/// 汽水听歌模式简单方块（imusic 1.1.0 样式）：选中绿色填充白图标白字，
++/// 未选中浅灰底绿图标黑字。
++private struct QishuiListeningModeTile: View {
++    let title: String
++    let systemImage: String
++    let isSelected: Bool
++    let action: () -> Void
++
++    var body: some View {
++        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
++        let green = Theme.brandColors(.qishui)[0]
++        let iconTint: Color = isSelected ? .white : green
++
++        Button(action: action) {
++            Color.clear
++                .aspectRatio(1, contentMode: .fit)
++                .overlay {
++                    VStack(spacing: 8) {
++                        Image(systemName: systemImage)
++                            .font(.system(size: 22, weight: .semibold))
++                            .foregroundStyle(iconTint)
++                            .frame(width: 28, height: 28)
++
++                        Text(title)
++                            .font(.subheadline.weight(.semibold))
++                            .foregroundStyle(isSelected ? Color.white : .primary)
++                            .multilineTextAlignment(.center)
++                            .lineLimit(2)
++                    }
++                    .padding(8)
++                }
++                .background {
++                    shape.fill(isSelected ? green : Color.primary.opacity(0.06))
++                }
++                .contentShape(shape)
++        }
++        .buttonStyle(.plain)
++    }
++}

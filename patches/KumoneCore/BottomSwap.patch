@@ -1,24 +1,74 @@
+diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+index f5a1a9a..1b0b60d 100644
+--- a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
++++ b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+@@ -427,8 +427,12 @@ struct PlaylistDetailView: View {
+             // 免得同一页出现两个入口。
+             if landscapeLeftWidth == nil {
+                 GeometryReader { geo in
+-                    let clearance = miniPlayerFrame.map { max(0, geo.frame(in: .global).maxY - $0.minY) }
+-                        ?? floatingChromeClearance ?? Theme.Layout.playerChromeClearance
++                    // imusic 互换后播放栏在导航排下方，定位按钮要避开整组
++                    // chrome，取播放栏顶边与整组 clearance 的较大者。
++                    let clearance = max(
++                        miniPlayerFrame.map { max(0, geo.frame(in: .global).maxY - $0.minY) } ?? 0,
++                        floatingChromeClearance ?? Theme.Layout.playerChromeClearance
++                    )
+                     currentTrackLocator
+                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                         .padding(.trailing, 16)
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
+index 234d3d2..27cd4e7 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -421,10 +421,13 @@
+@@ -419,14 +419,37 @@ public struct IOSMainWindow: View {
+                 ? max(0, (size.width - sideInset * 2 - gap) / 2)
+                 : max(240, size.width * 0.46 - sideInset)
              let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
 -            let bottomOffset: CGFloat = -14
 -            let landscapeBottomInset: CGFloat = 20
+-            let chromeHeight = barHeight + (!horizontal && hasTrack && showsBottomBar
+-                ? Theme.Layout.FloatingChrome.miniPlayerHeight + Theme.Layout.FloatingChrome.barSpacing : 0)
 +            // 插件环境：安全区底边下方紧挨宿主 Gnoix 底栏，不能再像独立
 +            // App 那样用 -14 往 34pt Home Indicator 区里扎。改走 Theme 预留
 +            // 的 bottomMargin（6），播放栏落在宿主底栏上方 6pt；clearance
 +            // 公式引用 bottomOffset，会自动跟着变。
 +            let bottomOffset: CGFloat = Theme.Layout.FloatingChrome.bottomMargin
-             let chromeHeight = barHeight + (!horizontal && hasTrack && showsBottomBar
-                 ? Theme.Layout.FloatingChrome.miniPlayerHeight + Theme.Layout.FloatingChrome.barSpacing : 0)
++            // imusic 1.2.1：竖屏导航折叠成靠右圆钮，悬浮在播放栏上方右端，
++            // 不再占一整排高度。clearance 只按实际占位算：有歌词条时歌词排
++            // 仍占位；没歌词条时圆钮直接压在内容右下角，不预留整排。
++            let lyricSlot = lyricsOpen && hasTrack
++            let foldedNav = !horizontal && showsBottomNavigation
++            let chromeHeight: CGFloat = {
++                if horizontal { return barHeight }
++                var height: CGFloat = 0
++                if hasTrack { height += Theme.Layout.FloatingChrome.miniPlayerHeight }
++                if showsBottomBar {
++                    if foldedNav {
++                        if lyricSlot {
++                            height += Theme.Layout.FloatingChrome.barSpacing + barHeight
++                        } else if !hasTrack {
++                            height += barHeight
++                        }
++                    } else {
++                        height += (hasTrack ? Theme.Layout.FloatingChrome.barSpacing : 0) + barHeight
++                    }
++                }
++                return height
++            }()
              let clearance = isReadingConversation
                  ? 0
                  : (hasTrack || showsBottomBar
 -                    ? chromeHeight + (isLandscape ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
 +                    ? chromeHeight + bottomOffset + Theme.Layout.FloatingChrome.extraPadding
                      : Theme.Layout.scrollBreathingMargin)
-@@ -460,35 +463,17 @@
+ 
+             ZStack {
+@@ -457,47 +480,57 @@ public struct IOSMainWindow: View {
+             .overlay(alignment: .bottom) {
+                 Group {
+                 if !isReadingConversation {
++                ZStack(alignment: .bottomTrailing) {
                  layout {
 -                    if hasTrack {
 -                        IOSMiniPlayerBar(presentation: .legacyOverlay,
@@ -50,8 +100,6 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 -                                          // 容器里才会互相吸；容器由外层统一提供。
 -                                          wrapsGlassContainer: !horizontal)
 -                            }
--                        }
--                        .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
 +                    if horizontal {
 +                        miniPlayerSlot(hasTrack: hasTrack, horizontal: horizontal,
 +                                       playerOnly: playerOnly, barHeight: barHeight,
@@ -59,6 +107,16 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                        bottomBarSlot(showsBottomBar: showsBottomBar, horizontal: horizontal,
 +                                      equalWidth: equalWidth, playerWidth: playerWidth,
 +                                      barHeight: barHeight)
++                    } else if foldedNav {
++                        // 导航折叠成右下圆钮（见 FoldedNavSlot）；歌词条开启时
++                        // 歌词胶囊仍占一排，右侧给圆钮留位。
++                        if lyricSlot {
++                            lyricRowSlot(barHeight: barHeight)
+                         }
+-                        .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
++                        miniPlayerSlot(hasTrack: hasTrack, horizontal: horizontal,
++                                       playerOnly: playerOnly, barHeight: barHeight,
++                                       playerWidth: playerWidth)
 +                    } else {
 +                        bottomBarSlot(showsBottomBar: showsBottomBar, horizontal: horizontal,
 +                                      equalWidth: equalWidth, playerWidth: playerWidth,
@@ -68,7 +126,8 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                                       playerWidth: playerWidth)
                      }
                  }
-@@ -497,6 +482,7 @@
+                 // 横屏时播放控制器就在底栏左边一格，让它和歌词/板块胶囊进同一个
+                 // 玻璃容器 —— 按住放大时它们会像原生底栏那样连出一道颈。
                  .modifier(PlayerGlassMerger(enabled: horizontal))
                  .padding(.horizontal, sideInset)
 -                // 横屏从屏幕底量 20pt，和竖屏的 34pt 安全区减去 14pt 一致。
@@ -76,14 +135,35 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                // 插件环境统一从安全区底边量 bottomOffset（横屏也不再锚物理屏幕底，
 +                // 否则会压到宿主底栏上）。
 +                .padding(.bottom, bottomOffset)
++
++                if foldedNav {
++                    FoldedNavSlot(items: visibleTabItems,
++                                  selection: $selectedTab,
++                                  activeTab: activeTab,
++                                  dark: resolvedColorScheme == .dark,
++                                  namespace: barGlass,
++                                  sideInset: sideInset,
++                                  bottomPadding: bottomOffset
++                                      + (hasTrack
++                                         ? Theme.Layout.FloatingChrome.miniPlayerHeight
++                                             + Theme.Layout.FloatingChrome.barSpacing
++                                         : 0)) { tab in
++                        popToRoot(tab)
++                    }
++                }
++                }
                  }
                  }
-@@ -510,4 +496,3 @@
+                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+@@ -509,7 +542,6 @@ public struct IOSMainWindow: View {
+                 }
                  // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
                  .ignoresSafeArea(.keyboard, edges: .bottom)
 -                .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [])
              }
-@@ -518,4 +503,51 @@
+             // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
+             // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
+@@ -518,6 +550,68 @@ public struct IOSMainWindow: View {
          .animation(AppAnimation.standard, value: player.hasCurrentTrack)
      }
  
@@ -134,28 +214,152 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +        }
 +    }
 +
++    // imusic 1.2.1：竖屏导航折叠后，歌词条单独占一排，右侧留出圆钮的位置。
++    @ViewBuilder
++    private func lyricRowSlot(barHeight: CGFloat) -> some View {
++        HStack(spacing: 10) {
++            LyricStripPill(morphing: false)
++                .frame(maxWidth: .infinity)
++                .clipShape(Capsule(style: .continuous))
++                .nativeGlassCapsule()
++                .glassMorphID("lyric", in: barGlass)
++            Color.clear
++                .frame(width: barHeight, height: barHeight)
++        }
++        .frame(height: barHeight)
++    }
++
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
-diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
---- a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
-+++ b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
-@@ -429,7 +429,11 @@
-                 GeometryReader { geo in
--                    let clearance = miniPlayerFrame.map { max(0, geo.frame(in: .global).maxY - $0.minY) }
--                        ?? floatingChromeClearance ?? Theme.Layout.playerChromeClearance
-+                    // imusic 互换后播放栏在导航排下方，定位按钮要避开整组
-+                    // chrome，取播放栏顶边与整组 clearance 的较大者。
-+                    let clearance = max(
-+                        miniPlayerFrame.map { max(0, geo.frame(in: .global).maxY - $0.minY) } ?? 0,
-+                        floatingChromeClearance ?? Theme.Layout.playerChromeClearance
-+                    )
-                     currentTrackLocator
-                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                         .padding(.trailing, 16)
-                         .padding(.bottom, clearance + 24)
+     /// slots have complementary widths that add up to the row, so they animate
+     /// against each other: one grows exactly as much as the other shrinks.
+@@ -1015,6 +1109,120 @@ private struct BottomBarSlot<Content: View>: View {
+     }
+ }
+ 
++/// imusic 1.2.1：竖屏导航折叠。默认是播放栏上方右端的一个玻璃圆钮，
++/// 显示当前板块的原生图标；点一下向上弹出竖排胶囊（各板块原生图标，
++/// 样式/配色与原底栏一致），点选切换并自动折叠，点胶囊外也收起。
++/// 展开状态关在这一层，动画帧只重画它自己（同 BottomBarSlot 的理由）。
++private struct FoldedNavSlot: View {
++    let items: [GlassTabBar.Item]
++    @Binding var selection: IOSTab
++    let activeTab: IOSTab
++    let dark: Bool
++    let namespace: Namespace.ID
++    let sideInset: CGFloat
++    let bottomPadding: CGFloat
++    var onReselect: (IOSTab) -> Void = { _ in }
++
++    @State private var expanded = false
++
++    private let spring = Animation.spring(response: 0.38, dampingFraction: 0.82)
++    private let circleSize: CGFloat = 64
++
++    private var currentItem: GlassTabBar.Item? {
++        items.first { $0.tab == activeTab } ?? items.first
++    }
++
++    var body: some View {
++        ZStack(alignment: .bottomTrailing) {
++            if expanded {
++                // 点胶囊外收起：展开期间整屏先接住这一下点击。
++                Color.clear
++                    .contentShape(Rectangle())
++                    .onTapGesture { setExpanded(false) }
++            }
++
++            Group {
++                if expanded {
++                    capsule
++                        .transition(.scale(scale: 0.55, anchor: .bottom)
++                            .combined(with: .opacity))
++                } else {
++                    circleButton
++                        .transition(.scale(scale: 0.8, anchor: .bottom)
++                            .combined(with: .opacity))
++                }
++            }
++            .padding(.trailing, sideInset)
++            .padding(.bottom, bottomPadding)
++        }
++        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
++        .onChange(of: selection) { _ in
++            if expanded { setExpanded(false) }
++        }
++    }
++
++    private func setExpanded(_ next: Bool) {
++        withAnimation(spring) { expanded = next }
++    }
++
++    private var circleButton: some View {
++        Button {
++            setExpanded(true)
++        } label: {
++            Image(systemName: currentItem?.icon ?? "house")
++                .font(.system(size: 23, weight: .semibold))
++                .symbolVariant(.fill)
++                .foregroundStyle(Theme.accent)
++                .frame(width: circleSize, height: circleSize)
++                .overlay {
++                    Circle().strokeBorder(.white.opacity(dark ? 0.08 : 0.22), lineWidth: 0.5)
++                }
++                .contentShape(Circle())
++        }
++        .buttonStyle(.plain)
++        .nativeGlassCircle()
++        .glassMorphID("nav", in: namespace)
++        .accessibilityLabel("展开导航")
++    }
++
++    private var capsule: some View {
++        VStack(spacing: 4) {
++            ForEach(items) { item in
++                let isCurrent = item.tab == activeTab
++                Button {
++                    if isCurrent {
++                        onReselect(item.tab)
++                    } else {
++                        selection = item.tab
++                    }
++                    setExpanded(false)
++                } label: {
++                    Image(systemName: item.icon)
++                        .font(.system(size: 23, weight: .semibold))
++                        .symbolVariant(isCurrent ? .fill : .none)
++                        .foregroundStyle(isCurrent
++                                         ? AnyShapeStyle(Theme.accent)
++                                         : AnyShapeStyle(Color.primary.opacity(0.8)))
++                        .frame(width: 56, height: 56)
++                        .background {
++                            if isCurrent {
++                                Capsule(style: .continuous)
++                                    .fill(Color.primary.opacity(dark ? 0.16 : 0.085))
++                            }
++                        }
++                        .contentShape(Rectangle())
++                }
++                .buttonStyle(.plain)
++                .accessibilityLabel(Text(item.title))
++                .accessibilityAddTraits(isCurrent ? .isSelected : [])
++            }
++        }
++        .padding(4)
++        .nativeGlassCapsule()
++        .glassMorphID("nav", in: namespace)
++    }
++}
++
+ private enum NowPlayingTransitionID {
+     static let surface = "now-playing-surface"
+ }
 diff --git a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
+index 34f348d..6e8a65e 100644
 --- a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
-@@ -322,7 +322,11 @@
+@@ -320,8 +320,12 @@ struct QQPlaylistDetailView: View {
+                 // 横屏交给 GradientCollectionPage 的导航栏定位键，右下角这颗收起来。
+                 if !wide {
                      GeometryReader { geo in
 -                        let clearance = miniPlayerFrame.map { max(0, geo.frame(in: .global).maxY - $0.minY) }
 -                            ?? floatingChromeClearance ?? Theme.Layout.playerChromeClearance
@@ -168,4 +372,3 @@ diff --git a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift b/Sources/
                          currentTrackLocator
                              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                              .padding(.trailing, 16)
-                             .padding(.bottom, clearance + 24)
