@@ -1,0 +1,171 @@
+diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
+--- a/Sources/Kumone/Features/IOSMainWindow.swift
++++ b/Sources/Kumone/Features/IOSMainWindow.swift
+@@ -421,10 +421,13 @@
+             let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
+-            let bottomOffset: CGFloat = -14
+-            let landscapeBottomInset: CGFloat = 20
++            // 插件环境：安全区底边下方紧挨宿主 Gnoix 底栏，不能再像独立
++            // App 那样用 -14 往 34pt Home Indicator 区里扎。改走 Theme 预留
++            // 的 bottomMargin（6），播放栏落在宿主底栏上方 6pt；clearance
++            // 公式引用 bottomOffset，会自动跟着变。
++            let bottomOffset: CGFloat = Theme.Layout.FloatingChrome.bottomMargin
+             let chromeHeight = barHeight + (!horizontal && hasTrack && showsBottomBar
+                 ? Theme.Layout.FloatingChrome.miniPlayerHeight + Theme.Layout.FloatingChrome.barSpacing : 0)
+             let clearance = isReadingConversation
+                 ? 0
+                 : (hasTrack || showsBottomBar
+-                    ? chromeHeight + (isLandscape ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
++                    ? chromeHeight + bottomOffset + Theme.Layout.FloatingChrome.extraPadding
+                     : Theme.Layout.scrollBreathingMargin)
+@@ -460,35 +463,17 @@
+                 layout {
+-                    if hasTrack {
+-                        IOSMiniPlayerBar(presentation: .legacyOverlay,
+-                                         overlayHeight: horizontal || playerOnly ? barHeight : nil,
+-                                         morphNamespace: horizontal ? barGlass : nil)
+-                            .nowPlayingTransitionSource(in: nowPlayingTransition)
+-                            .frame(width: horizontal ? playerWidth : nil)
+-                            // 把播放条中线报给详情页，横屏封面据此决定高度。
+-                            .background {
+-                                GeometryReader { proxy in
+-                                    Color.clear.preference(
+-                                        key: MiniPlayerFramePreference.self,
+-                                        value: proxy.frame(in: .global)
+-                                    )
+-                                }
+-                            }
+-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+-                    }
+-
+-                    if showsBottomBar {
+-                        GeometryReader { bottom in
+-                            // 底栏展开状态关在这一层：动画帧只重画底栏，不再带着
+-                            // 上面四个板块的页面一起重算（卡死根因）。
+-                            BottomBarSlot { expanded, morphing in
+-                                bottomBar(width: bottom.size.width,
+-                                          tabBarExpanded: expanded,
+-                                          morphing: morphing,
+-                                          // 横屏：两片玻璃要和迷你播放条待在同一个
+-                                          // 容器里才会互相吸；容器由外层统一提供。
+-                                          wrapsGlassContainer: !horizontal)
+-                            }
+-                        }
+-                        .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
++                    if horizontal {
++                        miniPlayerSlot(hasTrack: hasTrack, horizontal: horizontal,
++                                       playerOnly: playerOnly, barHeight: barHeight,
++                                       playerWidth: playerWidth)
++                        bottomBarSlot(showsBottomBar: showsBottomBar, horizontal: horizontal,
++                                      equalWidth: equalWidth, playerWidth: playerWidth,
++                                      barHeight: barHeight)
++                    } else {
++                        bottomBarSlot(showsBottomBar: showsBottomBar, horizontal: horizontal,
++                                      equalWidth: equalWidth, playerWidth: playerWidth,
++                                      barHeight: barHeight)
++                        miniPlayerSlot(hasTrack: hasTrack, horizontal: horizontal,
++                                       playerOnly: playerOnly, barHeight: barHeight,
++                                       playerWidth: playerWidth)
+                     }
+                 }
+@@ -497,6 +482,7 @@
+                 .modifier(PlayerGlassMerger(enabled: horizontal))
+                 .padding(.horizontal, sideInset)
+-                // 横屏从屏幕底量 20pt，和竖屏的 34pt 安全区减去 14pt 一致。
+-                .padding(.bottom, isLandscape ? landscapeBottomInset : bottomOffset)
++                // 插件环境统一从安全区底边量 bottomOffset（横屏也不再锚物理屏幕底，
++                // 否则会压到宿主底栏上）。
++                .padding(.bottom, bottomOffset)
+                 }
+                 }
+@@ -510,4 +496,3 @@
+                 // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
+                 .ignoresSafeArea(.keyboard, edges: .bottom)
+-                .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [])
+             }
+@@ -518,4 +503,51 @@
+         .animation(AppAnimation.standard, value: player.hasCurrentTrack)
+     }
+ 
++    // imusic 1.2.0：竖屏底部两排互换——导航排在上、迷你播放栏贴最底；
++    // 横屏保持上游原样（播放栏左、导航右，玻璃合并与详情页偏移都按此写的）。
++    // 两块抽成函数按 horizontal 决定顺序；总高度/间距/clearance 公式不变。
++    @ViewBuilder
++    private func miniPlayerSlot(hasTrack: Bool, horizontal: Bool,
++                                playerOnly: Bool, barHeight: CGFloat,
++                                playerWidth: CGFloat) -> some View {
++        if hasTrack {
++            IOSMiniPlayerBar(presentation: .legacyOverlay,
++                             overlayHeight: horizontal || playerOnly ? barHeight : nil,
++                             morphNamespace: horizontal ? barGlass : nil)
++                .nowPlayingTransitionSource(in: nowPlayingTransition)
++                .frame(width: horizontal ? playerWidth : nil)
++                // 把播放条中线报给详情页，横屏封面据此决定高度。
++                .background {
++                    GeometryReader { proxy in
++                        Color.clear.preference(
++                            key: MiniPlayerFramePreference.self,
++                            value: proxy.frame(in: .global)
++                        )
++                    }
++                }
++                .transition(.move(edge: .bottom).combined(with: .opacity))
++        }
++    }
++
++    @ViewBuilder
++    private func bottomBarSlot(showsBottomBar: Bool, horizontal: Bool,
++                               equalWidth: Bool, playerWidth: CGFloat,
++                               barHeight: CGFloat) -> some View {
++        if showsBottomBar {
++            GeometryReader { bottom in
++                // 底栏展开状态关在这一层：动画帧只重画底栏，不再带着
++                // 上面四个板块的页面一起重算（卡死根因）。
++                BottomBarSlot { expanded, morphing in
++                    bottomBar(width: bottom.size.width,
++                              tabBarExpanded: expanded,
++                              morphing: morphing,
++                              // 横屏：两片玻璃要和迷你播放条待在同一个
++                              // 容器里才会互相吸；容器由外层统一提供。
++                              wrapsGlassContainer: !horizontal)
++                }
++            }
++            .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
++        }
++    }
++
+     /// The bottom row, laid out the way Android's `.bar-row` does it. The two
+diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+--- a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
++++ b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+@@ -429,7 +429,11 @@
+                 GeometryReader { geo in
+-                    let clearance = miniPlayerFrame.map { max(0, geo.frame(in: .global).maxY - $0.minY) }
+-                        ?? floatingChromeClearance ?? Theme.Layout.playerChromeClearance
++                    // imusic 互换后播放栏在导航排下方，定位按钮要避开整组
++                    // chrome，取播放栏顶边与整组 clearance 的较大者。
++                    let clearance = max(
++                        miniPlayerFrame.map { max(0, geo.frame(in: .global).maxY - $0.minY) } ?? 0,
++                        floatingChromeClearance ?? Theme.Layout.playerChromeClearance
++                    )
+                     currentTrackLocator
+                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                         .padding(.trailing, 16)
+                         .padding(.bottom, clearance + 24)
+diff --git a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
+--- a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
++++ b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
+@@ -322,7 +322,11 @@
+                     GeometryReader { geo in
+-                        let clearance = miniPlayerFrame.map { max(0, geo.frame(in: .global).maxY - $0.minY) }
+-                            ?? floatingChromeClearance ?? Theme.Layout.playerChromeClearance
++                        // imusic 互换后播放栏在导航排下方，定位按钮要避开整组
++                        // chrome，取播放栏顶边与整组 clearance 的较大者。
++                        let clearance = max(
++                            miniPlayerFrame.map { max(0, geo.frame(in: .global).maxY - $0.minY) } ?? 0,
++                            floatingChromeClearance ?? Theme.Layout.playerChromeClearance
++                        )
+                         currentTrackLocator
+                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                             .padding(.trailing, 16)
+                             .padding(.bottom, clearance + 24)

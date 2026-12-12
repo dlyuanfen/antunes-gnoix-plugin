@@ -1,18 +1,17 @@
-# XcodeGen 工程定义：AntunesPlugin
+# XcodeGen 工程定义：AntunesPlugin（imusic 1.2.0，基底 Antunes 3.6）
 #
 # 这是本仓库的“成品”形态：不用手写 project.pbxproj，跑
 #   ./scripts/generate-xcodeproj.sh
 # 就能生成 AntunesPlugin.xcodeproj。GitHub Actions 工作流也是这么干的。
 #
 # 目录布局（与 README 一致，三个仓库平级）：
-#   <workspace>/Antunes                  # Anyu1014/Antunes，branch 3.1
+#   <workspace>/Antunes                  # Anyu1014/Antunes，tag 3.6
 #   <workspace>/Gnoix                    # oilycn/Gnoix，main
 #   <workspace>/antunes-gnoix-plugin     # 本仓库（project.yml 所在目录）
 #
 # 为什么 PluginKit 不走 SwiftPM：
 # Gnoix 的 PluginKit 不是一个 SwiftPM 包，它是 Gnoix.xcodeproj 里的一个
-# framework target（见 Gnoix/docs/BUILD.md §4：开源版 xcodeproj 只含纯净宿主
-# 与公开 SDK GnoixPluginKit）。所以这里把它当作一个普通的 framework target，
+# framework target。所以这里把它当作一个普通的 framework target，
 # 源码直接引用 ../Gnoix/PluginKit/Contract 与 ../Gnoix/PluginKit/Plugin。
 # ObjC 目录（GnoixDecompressor）是宿主用的解压工具，插件用不到，排除。
 name: AntunesPlugin
@@ -20,23 +19,18 @@ options:
   bundleIdPrefix: com.antunes.gnoix.plugin
   deploymentTarget:
     iOS: "16.0"
-  # 插件是动态库，宿主 dlopen 它；ABI 稳定靠 Library Evolution。
-  # 这里只给默认值，CI 还会在 xcodebuild 命令行再传一次。
   settingPresets: all
 packages:
   # Antunes 本身就是 SwiftPM 包，插件只链它的 KumoneCore 产品。
   # 注意：KumoneAudioDSP 只是 KumoneCore 内部依赖的一个 target，
-  # Antunes 3.1 的 Package.swift 里并没有名为 KumoneAudioDSP 的 product，
+  # Antunes 的 Package.swift 里并没有名为 KumoneAudioDSP 的 product，
   # 所以这里不能再写 product: KumoneAudioDSP，否则 xcodebuild 会报
-  # "Missing package product 'KumoneAudioDSP'"（第 4 次运行就是这么失败的）。
+  # "Missing package product 'KumoneAudioDSP'"。
   kumone:
     path: ../Antunes
-  # Gnoix 的 PluginKit 里有文件 import Kingfisher（图片解密处理器
-  # AutoDecryptImageProcessor 等）。Gnoix 自己的工程用 CocoaPods 供 Kingfisher
-  #（见 Gnoix/Podfile：GnoixPluginKit target 也 pod 'Kingfisher'），
-  # 但我们的 XcodeGen 工程没有 CocoaPods，所以这里改走 SwiftPM 拉 Kingfisher，
-  # 只链给 GnoixPluginKit target。第 5 次运行就是缺它失败的：
-  # "unable to resolve module dependency: 'Kingfisher'"。
+  # Gnoix 的 PluginKit 里有文件 import Kingfisher。Gnoix 自己的工程用
+  # CocoaPods 供 Kingfisher，但我们的 XcodeGen 工程没有 CocoaPods，
+  # 所以这里改走 SwiftPM 拉 Kingfisher，只链给 GnoixPluginKit target。
   kingfisher:
     url: https://github.com/onevcat/Kingfisher
     from: "8.0.0"
@@ -54,6 +48,11 @@ targets:
         product: Kingfisher
     settings:
       base:
+        # 必须 YES：PluginKit 以 library evolution 构建时，插件对它的
+        # 静态变量引用走 setter 符号（…vsZ），宿主 Gnoix.app 里的
+        # PluginKit 正是这样导出的；改成 NO 后引用变成 mutable
+        # addressor（…vau），宿主没有这个符号，dlopen 直接失败
+        # （Kmusic run #5–#7 实测 Symbol not found: GnoixRouterAccess.router vau）。
         BUILD_LIBRARY_FOR_DISTRIBUTION: YES
         SWIFT_VERSION: "5.0"
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
@@ -67,16 +66,16 @@ targets:
     platform: iOS
     sources:
       - path: Sources/AntunesPlugin
+      # 汽水验证 React 与听歌模式图标以文件夹引用拷进 framework（见下面注释）。
+      - path: Resources/QishuiVerificationAssets
+        type: folder
+      - path: Resources/QishuiModeIcons
+        type: folder
     info:
       path: Resources/Info.plist
-      # 根因（第 7/8/9 次运行都栽在这里）：XcodeGen 每次生成工程时都会
-      # 把 info.path 指向的文件整个重写，只写下面 properties 列出的键加上
-      # 自动生成的默认值。只写 path、不写 properties 时，重写出来的就是
-      # 一个不含任何 Gnoix 键的默认 plist——构建处理的、打包拷贝的都是它，
-      # 所以第 8/9 次运行在打包脚本里先 rm 再 cp 也救不回来，源文件本身
-      # 在生成工程那一步就已经被换掉了。
-      # 因此全部键必须写在这里；Resources/Info.plist 只是 XcodeGen 的
-      # 落盘位置，不要只在那个文件里改键。
+      # XcodeGen 每次生成工程时都会把 info.path 指向的文件整个重写，
+      # 只写下面 properties 列出的键。因此全部键必须写在这里；
+      # Resources/Info.plist 只是 XcodeGen 的落盘位置，不要只在那个文件里改键。
       properties:
         CFBundleDevelopmentRegion: en
         CFBundleExecutable: AntunesPlugin
@@ -84,7 +83,7 @@ targets:
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: AntunesPlugin
         CFBundlePackageType: FMWK
-        CFBundleShortVersionString: "1.1.0"
+        CFBundleShortVersionString: "1.2.0"
         CFBundleSupportedPlatforms:
           - iPhoneOS
         CFBundleVersion: "1"
@@ -103,7 +102,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.antunes.gnoix.plugin.antunes
-        BUILD_LIBRARY_FOR_DISTRIBUTION: YES
+        # 插件 target 保持 NO，工作流也不传全局标志：全局 YES 会覆盖
+        # per-target 设置、并让 SwiftPM 的 KumoneCore 也开 library
+        # evolution（接口验证可能失败）。PluginKit 的 YES 在上面单独给。
+        BUILD_LIBRARY_FOR_DISTRIBUTION: NO
         SWIFT_VERSION: "5.0"
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         SUPPORTED_PLATFORMS: iphoneos
@@ -111,8 +113,6 @@ targets:
         ONLY_ACTIVE_ARCH: NO
         SKIP_INSTALL: NO
         CODE_SIGNING_ALLOWED: NO
-        # 注意：XcodeGen 会按上面 info.properties 重写 Resources/Info.plist，
-        # 构建处理的就是那个文件；这里再显式指定一次，强制用它。
         INFOPLIST_FILE: Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         # 后台音频：切后台继续播就靠这个（与 Info.plist 的 UIBackgroundModes 配合）。
@@ -126,11 +126,10 @@ targets:
       # 不是 Antunes 包的 product，写了 xcodebuild 会报 Missing package product。
       # KumoneCore 自己的 target 依赖会把它一起链进来。
     # 汽水验证 React 与听歌模式图标：KumoneCore 是静态链进本 framework 的，
-    # SwiftPM 不会把 Kumone_KumoneCore.bundle 嵌进来，补丁里的代码一旦访问
-    # Bundle.module 就会 fatalError（QishuiFix.patch 说明）。所以把上游
-    # 这两组资源直接拷进仓库（Resources/QishuiVerificationAssets、
-    # Resources/QishuiModeIcons），声明为本 target 的 resources；目录以
-    # 文件夹引用原样拷进 framework，补丁改从 framework bundle 里找。
-    resources:
-      - path: Resources/QishuiVerificationAssets
-      - path: Resources/QishuiModeIcons
+    # SwiftPM 不会把 Kumone_KumoneCore.bundle 嵌进来，代码一旦访问
+    # Bundle.module 就会 fatalError（QishuiFix.patch 改从 framework
+    # bundle 里找）。所以把这两组资源直接拷进仓库
+    #（Resources/QishuiVerificationAssets、Resources/QishuiModeIcons），
+    # 以文件夹引用（type: folder）声明为本 target 的 sources，原样拷进
+    # framework。注意：不要用 resources: 键——xcodegen 会静默忽略它
+    #（Coda run #2 / Kmusic run #5 缺资源教训）。

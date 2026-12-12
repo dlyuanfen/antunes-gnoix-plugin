@@ -18,7 +18,9 @@ need = {"id": "antunes", "name": "imusic", "apiVersion": 1,
         "binaryPath": "AntunesPlugin.framework/AntunesPlugin"}
 for k, v in need.items():
     assert m.get(k) == v, f"manifest {k}: expected {v!r}, got {m.get(k)!r}"
-assert m.get("version"), "manifest version missing"
+assert m.get("version") == "1.2.0", f"manifest version: expected 1.2.0, got {m.get('version')!r}"
+assert m.get("updateURL") == "https://api.github.com/repos/dlyuanfen/antunes-gnoix-plugin/releases/latest", \
+    f"manifest updateURL mismatch: {m.get('updateURL')!r}"
 print("manifest.json OK:", m["id"], m["version"])
 PY
 
@@ -50,37 +52,12 @@ if command -v nm >/dev/null 2>&1; then
   echo "entry symbol OK"
 fi
 
-# 4. 汽水验证资源必须在 framework 里（QishuiBundle.patch 的回归检查）：
-#    KumoneCore 静态链进本 framework，SwiftPM 不嵌 Kumone_KumoneCore.bundle，
-#    所以 Bundle.module 在插件里会 fatalError；React 与听歌模式图标改由
-#    framework bundle 提供（project.yml 里 AntunesPlugin target 的 resources）。
-#    缺了构建必须在这里失败，而不是发一个汽水登录就闪退的包。
-python3 - "$TMP/AntunesPlugin.framework" <<'PY'
-import base64, hashlib, os, sys
-fw = sys.argv[1]
-pins = {
-    "react.production.min": "Ipu/TQ50iCCVZBUsZyNJfxrDk0E2yhaEIz0vqI+kFG8=",
-    "react-dom.production.min": "nbMykgB6tsOFJ7OdVmPpdqMFVk4ZsqWocT6issAPUF0=",
-}
-for name, pin in pins.items():
-    found = None
-    for cand in (f"QishuiVerificationAssets/{name}.js", f"{name}.js"):
-        p = os.path.join(fw, cand)
-        if os.path.isfile(p):
-            found = p
-            break
-    assert found, f"Qishui verification asset missing: {name}.js"
-    digest = base64.b64encode(hashlib.sha256(open(found, "rb").read()).digest()).decode()
-    assert digest == pin, f"Qishui asset {name}.js sha256 mismatch"
-icons = []
-for sub in ("QishuiModeIcons", ""):
-    d = os.path.join(fw, sub)
-    if os.path.isdir(d):
-        icons = [f for f in os.listdir(d) if f.endswith(".png")]
-        if icons:
-            break
-assert icons, "QishuiModeIcons missing from framework"
-print(f"Qishui assets OK: 2 React JS (sha256 pinned), {len(icons)} mode icons")
-PY
+# 4. 汽水资源必须在 framework 根目录的两个文件夹里（缺了登录验证/模式图标就没了；
+#    xcodegen 忽略 resources: 键、folder 引用漏写时这里 hard-fail，别靠人工核对）
+JS_COUNT="$(ls "$TMP/AntunesPlugin.framework/QishuiVerificationAssets"/*.js 2>/dev/null | wc -l | tr -d ' ')"
+PNG_COUNT="$(ls "$TMP/AntunesPlugin.framework/QishuiModeIcons"/*.png 2>/dev/null | wc -l | tr -d ' ')"
+[ "$JS_COUNT" = "2" ] || { echo "QishuiVerificationAssets JS count: expected 2, got $JS_COUNT" >&2; exit 1; }
+[ "$PNG_COUNT" = "48" ] || { echo "QishuiModeIcons PNG count: expected 48, got $PNG_COUNT" >&2; exit 1; }
+echo "Qishui resources OK: 2 JS + 48 PNG"
 
 echo "OK: $PLUGIN"

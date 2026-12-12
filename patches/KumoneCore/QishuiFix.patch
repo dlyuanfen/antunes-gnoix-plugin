@@ -1,23 +1,42 @@
 diff --git a/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift b/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
 --- a/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
 +++ b/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
-@@ -80,8 +80,18 @@
-     ]
- 
+@@ -82,8 +82,15 @@
      static func bundledScript(_ name: String, sha256: String) throws -> String {
-+        // Plugin build: KumoneCore is statically linked into AntunesPlugin.framework
-+        // and SwiftPM never embeds Kumone_KumoneCore.bundle there, so evaluating
-+        // Bundle.module fatalErrors ("unable to find bundle named
-+        // Kumone_KumoneCore") before any fallback runs. The React files are
-+        // copied into the plugin repo (Resources/QishuiVerificationAssets) and
-+        // declared as AntunesPlugin target resources, so look them up in the
-+        // framework bundle instead; a miss only throws verificationUnavailable,
-+        // never traps.
-+        let frameworkBundle = Bundle(for: QishuiPassportSession.self)
++        // 插件里 KumoneCore 静态链进 framework，SwiftPM 的
++        // Kumone_KumoneCore.bundle 不会嵌进来，Bundle.module 求值即
++        // fatalError。资源以文件夹形式放在 framework 根目录，
++        // 改从 Bundle(for:) 找；Bundle.main 保留作独立 App 兜底。
++        // 全部落空仍走下面的 throw（verificationUnavailable），不崩。
++        let framework = Bundle(for: QishuiPassportSession.self)
          let candidates: [URL?] = [
 -            Bundle.module.url(forResource: name, withExtension: "js", subdirectory: "QishuiVerificationAssets"),
-+            frameworkBundle.url(forResource: name, withExtension: "js", subdirectory: "QishuiVerificationAssets"),
-+            frameworkBundle.url(forResource: name, withExtension: "js"),
++            framework.url(forResource: name, withExtension: "js", subdirectory: "QishuiVerificationAssets"),
++            framework.url(forResource: name, withExtension: "js"),
++            framework.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:))?.url(forResource: name, withExtension: "js", subdirectory: "QishuiVerificationAssets"),
              Bundle.main.url(forResource: name, withExtension: "js", subdirectory: "QishuiVerificationAssets"),
              Bundle.main.url(forResource: name, withExtension: "js"),
-             Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:))?.url(forResource: name, withExtension: "js", subdirectory: "QishuiVerificationAssets"),
+-            Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:))?.url(forResource: name, withExtension: "js", subdirectory: "QishuiVerificationAssets"),
+         ]
+         guard let url = candidates.compactMap({ $0 }).first,
+diff --git a/Sources/Kumone/Features/Pages/ListeningModeCard.swift b/Sources/Kumone/Features/Pages/ListeningModeCard.swift
+--- a/Sources/Kumone/Features/Pages/ListeningModeCard.swift
++++ b/Sources/Kumone/Features/Pages/ListeningModeCard.swift
+@@ -203,9 +203,16 @@
+ /// Mode icons bundled from Qishui.
++/// Bundle(for:) 的锚点：插件里 Bundle.module 求值即 fatalError
++///（SwiftPM 资源 bundle 不会嵌进插件 framework），图标文件夹
++/// 放在 framework 根目录，改从 framework bundle 找。
++private final class ListeningModeIconsBundleMarker {}
++
+ enum ListeningModeIcons {
+     private static var resourceURLs: [URL] {
++        let framework = Bundle(for: ListeningModeIconsBundleMarker.self)
+         let candidates: [Bundle?] = [
+-            Bundle.module,
++            framework,
++            framework.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:)),
+             Bundle.main,
+             Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:)),
+         ]
+         for bundle in candidates.compactMap({ $0 }) {

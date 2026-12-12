@@ -1,0 +1,76 @@
+diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Features/Pages/AboutView.swift
+--- a/Sources/Kumone/Features/Pages/AboutView.swift
++++ b/Sources/Kumone/Features/Pages/AboutView.swift
+@@ -7,8 +7,11 @@
+ 
+     private var version: String {
+-        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+-        guard let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String, !build.isEmpty else {
++        // 插件里 Bundle.main 是宿主 Gnoix，版本必须读插件 framework 的
++        // Info.plist（CFBundleShortVersionString 由 project.yml 写入）。
++        let info = Bundle(for: AboutBundleMarker.self).infoDictionary
++        let short = info?["CFBundleShortVersionString"] as? String ?? "dev"
++        guard let build = info?["CFBundleVersion"] as? String, !build.isEmpty else {
+             return short
+         }
+         return "\(short) (\(build))"
+     }
+@@ -18,12 +21,17 @@
+             VStack(spacing: 0) {
+-                Image("AboutIcon")
+-                    .resizable()
+-                    .scaledToFit()
+-                    .frame(width: 84, height: 84)
+-                    .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+-                    .shadow(color: .black.opacity(0.12), radius: 10, y: 5)
+-                    .padding(.top, 24)
+-                    .padding(.bottom, 14)
++                // 上游的 AboutIcon 在 App 资产目录里，插件 framework 里没有，
++                // 按名查找会是空白图；换成系统符号 + 强调色底。
++                ZStack {
++                    RoundedRectangle(cornerRadius: 19, style: .continuous)
++                        .fill(Color.accentColor.gradient)
++                    Image(systemName: "music.note")
++                        .font(.system(size: 40, weight: .semibold))
++                        .foregroundStyle(.white)
++                }
++                .frame(width: 84, height: 84)
++                .shadow(color: .black.opacity(0.12), radius: 10, y: 5)
++                .padding(.top, 24)
++                .padding(.bottom, 14)
+ 
+-                Text("Antunes")
++                Text("imusic")
+                     .font(.title3.weight(.semibold))
+@@ -36,15 +44,12 @@
+                 VStack(spacing: 0) {
+-                    infoRow(icon: "person.crop.circle", title: "作者", value: "Anyu")
++                    infoRow(icon: "person.crop.circle", title: "作者", value: "dlyuanfen")
+                     Divider().padding(.leading, 46)
+                     infoRow(icon: "info.circle", title: "当前版本", value: version)
+                     Divider().padding(.leading, 46)
+-                    linkRow(icon: "bubble.left.and.bubble.right",
+-                            title: "交流群", value: "Telegram", url: AboutView.communityURL)
+-                    Divider().padding(.leading, 46)
+-                    linkRow(icon: "link", title: "仓库", value: "Anyu1014/Antunes", url: AboutView.repositoryURL)
++                    linkRow(icon: "link", title: "仓库", value: "dlyuanfen/antunes-gnoix-plugin", url: AboutView.repositoryURL)
+                     Divider().padding(.leading, 46)
+                     actionRow(icon: "exclamationmark.shield", title: "查看完整免责声明") {
+                         showsDisclaimer = true
+                     }
+                 }
+                 .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+@@ -69,5 +74,4 @@
+ 
+-    static let repositoryURL = URL(string: "https://github.com/Anyu1014/Antunes")!
+-    static let communityURL = URL(string: "https://t.me/+uQ0220lWShpjYTE1")!
++    static let repositoryURL = URL(string: "https://github.com/dlyuanfen/antunes-gnoix-plugin")!
+ 
+     private func actionRow(icon: String, title: String, action: @escaping () -> Void) -> some View {
+@@ -130,3 +134,6 @@
+         .padding(.vertical, 13)
+     }
+ }
++
++/// Bundle(for:) 的锚点：读插件 framework 的 Info.plist 版本号。
++private final class AboutBundleMarker {}

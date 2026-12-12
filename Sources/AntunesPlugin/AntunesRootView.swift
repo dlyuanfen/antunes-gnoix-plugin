@@ -12,9 +12,8 @@ import KumoneCore
 //    桥再写进 KumonePaths.overrideApplicationSupport（见 KumonePaths.patch）。
 //    必须在 IOSMainWindow 触发 DownloadManager.start() / account.bootstrap()
 //    之前做——所以放在 onAppear 里，且用一个静态位保证只做一次。
-// 2. 主题：宿主的 accentColor 优先于 Antunes 自己的 Theme.accent。
-//    IOSMainWindow 内部已经 .tint(Theme.accent)，这里只在宿主给了
-//    非默认强调色时覆盖，避免两套主题打架。
+// 2. 主题：不覆盖。保留 Antunes 上游自己的配色（IOSMainWindow 内部
+//    已 .tint(Theme.accent)），宿主强调色不介入。
 // 3. 不接管 scenePhase：宿主切 tab 不会触发 .background，
 //    IOSMainWindow 里的 PlaybackLifecycle 按前台语义跑即可，见 PORTING.md §4。
 public struct AntunesRootView: View {
@@ -30,7 +29,8 @@ public struct AntunesRootView: View {
             .onAppear {
                 AntunesRootView.configureStorageOnce(context: context)
             }
-            .tint(context.theme.accentColor)
+        // 不套宿主 tint：1.2.0 按上游原样保留 Antunes 自己的配色
+        //（IOSMainWindow 内部已 .tint(Theme.accent)）。
     }
 
     // MARK: - Storage redirect (once per process)

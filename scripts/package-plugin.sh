@@ -46,18 +46,6 @@ if command -v plutil >/dev/null 2>&1; then
   done
   echo "staged Info.plist OK: GnoixPluginID=$(plutil -extract GnoixPluginID raw "$STAGED_FW/Info.plist")"
 fi
-# 汽水资源必须进 framework：run #36（1.0.4）证明 XcodeGen 没有把 project.yml
-# 里 AntunesPlugin target 的 resources 拷进编出的 framework（构建日志里只有
-# Kumone_KumoneCore.bundle 的 CpResource，没有 AntunesPlugin 的），于是
-# validate-plugin.sh 在打包校验里拦住了包。所以打包时直接从仓库把这两组
-# 资源拷进 staged framework（子目录布局，与 QishuiBundle.patch 的 framework
-# bundle 查找一致）；缺了就地报错，绝不发缺资源的包。
-for assetdir in QishuiVerificationAssets QishuiModeIcons; do
-  [ -d "Resources/$assetdir" ] || { echo "missing asset dir: Resources/$assetdir" >&2; exit 1; }
-  rm -rf "$STAGED_FW/$assetdir"
-  cp -R "Resources/$assetdir" "$STAGED_FW/"
-  echo "staged Qishui asset: $assetdir ($(find "$STAGED_FW/$assetdir" -type f | wc -l | tr -d ' ') files)"
-done
 cp manifest.json build/staging/
 # 顶层就是 manifest.json + AntunesPlugin.framework/，不要多一层目录。
 ( cd build/staging && zip -qr -X "../$(basename "$OUT")" manifest.json AntunesPlugin.framework )

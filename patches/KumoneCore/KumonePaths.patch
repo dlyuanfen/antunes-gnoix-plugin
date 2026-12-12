@@ -1,11 +1,13 @@
+diff --git a/Sources/Kumone/Core/Storage/KumonePaths.swift b/Sources/Kumone/Core/Storage/KumonePaths.swift
 --- a/Sources/Kumone/Core/Storage/KumonePaths.swift
 +++ b/Sources/Kumone/Core/Storage/KumonePaths.swift
-@@ -1,7 +1,16 @@
+@@ -1,6 +1,16 @@
  import Foundation
  
  enum KumonePaths {
 +    /// 插件模式下由宿主注入的目录。Gnoix 插件没有自己的 App 沙盒根，
-+    /// 数据要写进宿主给的 context.storage.dataDirectory。
++    /// 数据要写进宿主给的 context.storage.dataDirectory（本身，不拼子目录，
++    /// 与旧版 imusic 的落点保持一致，登录数据才能原样继承）。
 +    /// 由 AntunesPluginBridge.configureStorage() 在首帧前设置；
 +    /// 不设置时保持原行为（Library/Application Support/Kumone）。
 +    /// 注意：各 store 的 static let 在首次访问时才读这个值，
@@ -16,4 +18,44 @@
 +        if let overrideApplicationSupport { return overrideApplicationSupport }
          #if DEBUG
          if let path = Bundle.main.object(forInfoDictionaryKey: "KumoneTestingDirectory") as? String {
-             return URL(fileURLWithPath: path, isDirectory: true)
+@@ -36,6 +46,8 @@
+     }
+ 
+     static var storageRoots: [URL] {
++        // 插件模式下只统计插件自己的目录，别把整个宿主沙盒算成 imusic 的。
++        if overrideApplicationSupport != nil { return [applicationSupport] }
+         if isOfflineUITest { return [applicationSupport] }
+         #if os(iOS)
+         // These are inside this app's sandbox, including preferences,
+diff --git a/Sources/Kumone/Core/Storage/StorageSpaceModel.swift b/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
+--- a/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
++++ b/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
+@@ -17,8 +17,10 @@
+         self.audio = audio
+         self.images = images
+         let musicCaches = Self.musicCacheDirectories
+         self.reader = reader ?? StorageUsageReader(
+-            roots: KumonePaths.storageRoots + [images.directory, Bundle.main.bundleURL] + musicCaches,
++            // 插件模式下 Bundle.main 是宿主 Gnoix，别把宿主 App 体积算进来。
++            roots: KumonePaths.storageRoots + [images.directory]
++                + (KumonePaths.overrideApplicationSupport == nil ? [Bundle.main.bundleURL] : []) + musicCaches,
+             imageDirectory: images.directory, musicCacheDirectories: musicCaches,
+             downloadDirectory: audio.directory.appendingPathComponent("downloads"),
+             volumeURL: KumonePaths.applicationSupport)
+diff --git a/Sources/Kumone/Core/Storage/OfflineMirror.swift b/Sources/Kumone/Core/Storage/OfflineMirror.swift
+--- a/Sources/Kumone/Core/Storage/OfflineMirror.swift
++++ b/Sources/Kumone/Core/Storage/OfflineMirror.swift
+@@ -12,8 +12,11 @@
+ enum OfflineMirror {
+     /// Info.plist 里 `UIFileSharingEnabled` 打开的目录就是 App 的 Documents，
+-    /// 在「文件」里显示为 App 名（Antunes）。
++    /// 在「文件」里显示为 App 名（Antunes）。插件模式下 Documents 是宿主
++    /// Gnoix 的，加一层 imusic 命名空间，不污染宿主目录、也不与宿主/
++    /// 其他插件的同名文件夹相撞。
+     static var root: URL? {
+-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
++        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
++            .appendingPathComponent("imusic", isDirectory: true)
+     }
+ 
+     /// `<平台>-<用户名>`，两段都做文件名清洗；空值回落到 id。
