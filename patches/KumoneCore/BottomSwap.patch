@@ -42,7 +42,7 @@ index 1239b76..ae4320d 100644
          fadeTask?.cancel()
          let target = volume
          guard target > 0 else { return }
-@@ -271,6 +285,1086 @@ final class PlayerService: ObservableObject {
+@@ -271,6 +285,1097 @@ final class PlayerService: ObservableObject {
          let factor = Float(max(0, remaining / 0.3))
          applyOutputVolume(volume * factor)
      }
@@ -407,6 +407,7 @@ index 1239b76..ae4320d 100644
 +            detachedTap = detached.tap
 +        }
 +        #endif
++        #if os(iOS)
 +        return PreloadedNext(
 +            forTrackID: current.id, track: next, fromPlayNext: fromPlayNext,
 +            queueIndex: queueIndex, expectedCurrentIndex: expectedCurrentIndex,
@@ -415,11 +416,21 @@ index 1239b76..ae4320d 100644
 +            customSourcePlatform: customSourcePlatform,
 +            durationSeconds: durationSeconds, remoteURL: remoteURL,
 +            cacheLease: cacheLease, offlineLease: offlineLease,
-+            #if os(iOS)
 +            detachedTap: detachedTap,
-+            #endif
 +            directCustomStream: directStream,
 +            cachedStreamToSave: cachedStreamToSave)
++        #else
++        return PreloadedNext(
++            forTrackID: current.id, track: next, fromPlayNext: fromPlayNext,
++            queueIndex: queueIndex, expectedCurrentIndex: expectedCurrentIndex,
++            item: item, servedQuality: servedQuality,
++            playingOffline: playingOffline, borrowedPlatform: borrowedPlatform,
++            customSourcePlatform: customSourcePlatform,
++            durationSeconds: durationSeconds, remoteURL: remoteURL,
++            cacheLease: cacheLease, offlineLease: offlineLease,
++            directCustomStream: directStream,
++            cachedStreamToSave: cachedStreamToSave)
++        #endif
 +    }
 +
 +    private func releasePreloadLeases(_ pre: PreloadedNext) {
