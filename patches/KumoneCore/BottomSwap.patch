@@ -642,7 +642,7 @@ index 234d3d2..6a171e4 100644
                      : Theme.Layout.scrollBreathingMargin)
  
              ZStack {
-@@ -457,47 +487,61 @@ public struct IOSMainWindow: View {
+@@ -457,47 +487,62 @@ public struct IOSMainWindow: View {
              .overlay(alignment: .bottom) {
                  Group {
                  if !isReadingConversation {
@@ -729,7 +729,8 @@ index 234d3d2..6a171e4 100644
 +                                  dark: resolvedColorScheme == .dark,
 +                                  namespace: barGlass,
 +                                  sideInset: sideInset,
-+                                  bottomPadding: bottomOffset) { tab in
++                                  bottomPadding: bottomOffset,
++                                  onOpenSearch: { openSearch() }) { tab in
 +                        popToRoot(tab)
 +                    }
 +                }
@@ -816,7 +817,7 @@ index 234d3d2..6a171e4 100644
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
      /// slots have complementary widths that add up to the row, so they animate
      /// against each other: one grows exactly as much as the other shrinks.
-@@ -1015,6 +1122,306 @@ private struct BottomBarSlot<Content: View>: View {
+@@ -1015,6 +1122,332 @@ private struct BottomBarSlot<Content: View>: View {
      }
  }
  
@@ -1000,15 +1001,18 @@ index 234d3d2..6a171e4 100644
 +    let sideInset: CGFloat
 +    let bottomPadding: CGFloat
 +    var onReselect: (IOSTab) -> Void = { _ in }
++    var onOpenSearch: () -> Void = {}
 +
 +    @State private var expanded = false
 +    @State private var showAccountPopover = false
 +
 +    private let spring = Animation.spring(response: 0.38, dampingFraction: 0.82)
 +
-+    /// 弹出选项顺序（账号切换单独排在最上面）：搜索、主页、我的。
++    /// 弹出选项顺序固定：账号切换、搜索、主页、我的。搜索恒定显示
++    /// （设置里关掉搜索板块时它不在 visibleTabItems 里，旧版因此漏掉）；
++    /// 主页/我的仍只列开启的板块，精选/漫游不进弹出。
 +    private var orderedItems: [GlassTabBar.Item] {
-+        [IOSTab.search, .home, .library].compactMap { tab in
++        [IOSTab.home, .library].compactMap { tab in
 +            items.first { $0.tab == tab }
 +        }
 +    }
@@ -1084,6 +1088,29 @@ index 234d3d2..6a171e4 100644
 +            }
 +            .buttonStyle(.plain)
 +            .accessibilityLabel("快速切换账号")
++
++            Button {
++                setExpanded(false)
++                onOpenSearch()
++            } label: {
++                Image(systemName: "magnifyingglass")
++                    .font(.system(size: 23, weight: .semibold))
++                    .symbolVariant(activeTab == .search ? .fill : .none)
++                    .foregroundStyle(activeTab == .search
++                                     ? AnyShapeStyle(Theme.accent)
++                                     : AnyShapeStyle(Color.primary.opacity(0.8)))
++                    .frame(width: 56, height: 56)
++                    .background {
++                        if activeTab == .search {
++                            Capsule(style: .continuous)
++                                .fill(Color.primary.opacity(dark ? 0.16 : 0.085))
++                        }
++                    }
++                    .contentShape(Rectangle())
++            }
++            .buttonStyle(.plain)
++            .accessibilityLabel("搜索")
++            .accessibilityAddTraits(activeTab == .search ? .isSelected : [])
 +
 +            ForEach(orderedItems) { item in
 +                let isCurrent = item.tab == activeTab
