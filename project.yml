@@ -1,4 +1,4 @@
-# XcodeGen 工程定义：AntunesPlugin（imusic 1.2.1，基底 Antunes 3.6）
+# XcodeGen 工程定义：AntunesPlugin（imusic 1.2.2，基底 Antunes 3.6）
 #
 # 这是本仓库的“成品”形态：不用手写 project.pbxproj，跑
 #   ./scripts/generate-xcodeproj.sh
@@ -83,7 +83,7 @@ targets:
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: AntunesPlugin
         CFBundlePackageType: FMWK
-        CFBundleShortVersionString: "1.2.1"
+        CFBundleShortVersionString: "1.2.2"
         CFBundleSupportedPlatforms:
           - iPhoneOS
         CFBundleVersion: "1"

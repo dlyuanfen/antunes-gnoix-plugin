@@ -18,10 +18,18 @@ index f5a1a9a..1b0b60d 100644
                          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                          .padding(.trailing, 16)
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
-index 234d3d2..27cd4e7 100644
+index 234d3d2..c567974 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -419,14 +419,37 @@ public struct IOSMainWindow: View {
+@@ -413,20 +413,50 @@ public struct IOSMainWindow: View {
+             let gap: CGFloat = 10
+             let layout = horizontal
+                 ? AnyLayout(HStackLayout(spacing: gap))
+-                : AnyLayout(VStackLayout(spacing: Theme.Layout.FloatingChrome.barSpacing))
++                : AnyLayout(VStackLayout(alignment: .leading,
++                                         spacing: Theme.Layout.FloatingChrome.barSpacing))
+             // 横屏关歌词时平分；开歌词则保留原来的 46:54。
+             let playerWidth = equalWidth
                  ? max(0, (size.width - sideInset * 2 - gap) / 2)
                  : max(240, size.width * 0.46 - sideInset)
              let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
@@ -34,11 +42,17 @@ index 234d3d2..27cd4e7 100644
 +            // 的 bottomMargin（6），播放栏落在宿主底栏上方 6pt；clearance
 +            // 公式引用 bottomOffset，会自动跟着变。
 +            let bottomOffset: CGFloat = Theme.Layout.FloatingChrome.bottomMargin
-+            // imusic 1.2.1：竖屏导航折叠成靠右圆钮，悬浮在播放栏上方右端，
-+            // 不再占一整排高度。clearance 只按实际占位算：有歌词条时歌词排
-+            // 仍占位；没歌词条时圆钮直接压在内容右下角，不预留整排。
++            // imusic 1.2.2：竖屏导航折叠成小房子胶囊，与播放栏同一排等高
++            // 齐平（播放栏向左收缩让位，相距约一毫米），不再额外占一排。
++            // clearance 只按实际占位算：有歌词条时歌词排仍占位；没歌词时
++            // 只有胶囊那一排（与播放栏同高）。
 +            let lyricSlot = lyricsOpen && hasTrack
 +            let foldedNav = !horizontal && showsBottomNavigation
++            // 折叠时播放栏宽度 = 整行减去小房子胶囊和一毫米缝；尺寸还没
++            // 补进来（首帧为 0）时不钉宽度，避免闪成 0 宽。
++            let foldedPlayerWidth: CGFloat? = foldedNav && size.width > 0
++                ? max(0, size.width - sideInset * 2 - FoldedNavSlot.capsuleWidth - 3)
++                : nil
 +            let chromeHeight: CGFloat = {
 +                if horizontal { return barHeight }
 +                var height: CGFloat = 0
@@ -48,7 +62,7 @@ index 234d3d2..27cd4e7 100644
 +                        if lyricSlot {
 +                            height += Theme.Layout.FloatingChrome.barSpacing + barHeight
 +                        } else if !hasTrack {
-+                            height += barHeight
++                            height += Theme.Layout.FloatingChrome.miniPlayerHeight
 +                        }
 +                    } else {
 +                        height += (hasTrack ? Theme.Layout.FloatingChrome.barSpacing : 0) + barHeight
@@ -64,7 +78,7 @@ index 234d3d2..27cd4e7 100644
                      : Theme.Layout.scrollBreathingMargin)
  
              ZStack {
-@@ -457,47 +480,57 @@ public struct IOSMainWindow: View {
+@@ -457,47 +487,54 @@ public struct IOSMainWindow: View {
              .overlay(alignment: .bottom) {
                  Group {
                  if !isReadingConversation {
@@ -108,15 +122,16 @@ index 234d3d2..27cd4e7 100644
 +                                      equalWidth: equalWidth, playerWidth: playerWidth,
 +                                      barHeight: barHeight)
 +                    } else if foldedNav {
-+                        // 导航折叠成右下圆钮（见 FoldedNavSlot）；歌词条开启时
-+                        // 歌词胶囊仍占一排，右侧给圆钮留位。
++                        // 导航折叠成小房子胶囊（见 FoldedNavSlot），与播放栏
++                        // 同排齐平；歌词条开启时歌词胶囊在上面单独占一排。
 +                        if lyricSlot {
 +                            lyricRowSlot(barHeight: barHeight)
                          }
 -                        .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
 +                        miniPlayerSlot(hasTrack: hasTrack, horizontal: horizontal,
 +                                       playerOnly: playerOnly, barHeight: barHeight,
-+                                       playerWidth: playerWidth)
++                                       playerWidth: playerWidth,
++                                       foldedWidth: foldedPlayerWidth)
 +                    } else {
 +                        bottomBarSlot(showsBottomBar: showsBottomBar, horizontal: horizontal,
 +                                      equalWidth: equalWidth, playerWidth: playerWidth,
@@ -143,11 +158,7 @@ index 234d3d2..27cd4e7 100644
 +                                  dark: resolvedColorScheme == .dark,
 +                                  namespace: barGlass,
 +                                  sideInset: sideInset,
-+                                  bottomPadding: bottomOffset
-+                                      + (hasTrack
-+                                         ? Theme.Layout.FloatingChrome.miniPlayerHeight
-+                                             + Theme.Layout.FloatingChrome.barSpacing
-+                                         : 0)) { tab in
++                                  bottomPadding: bottomOffset) { tab in
 +                        popToRoot(tab)
 +                    }
 +                }
@@ -155,7 +166,7 @@ index 234d3d2..27cd4e7 100644
                  }
                  }
                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-@@ -509,7 +542,6 @@ public struct IOSMainWindow: View {
+@@ -509,7 +546,6 @@ public struct IOSMainWindow: View {
                  }
                  // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
                  .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -163,7 +174,7 @@ index 234d3d2..27cd4e7 100644
              }
              // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
              // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
-@@ -518,6 +550,68 @@ public struct IOSMainWindow: View {
+@@ -518,6 +554,65 @@ public struct IOSMainWindow: View {
          .animation(AppAnimation.standard, value: player.hasCurrentTrack)
      }
  
@@ -173,13 +184,14 @@ index 234d3d2..27cd4e7 100644
 +    @ViewBuilder
 +    private func miniPlayerSlot(hasTrack: Bool, horizontal: Bool,
 +                                playerOnly: Bool, barHeight: CGFloat,
-+                                playerWidth: CGFloat) -> some View {
++                                playerWidth: CGFloat,
++                                foldedWidth: CGFloat? = nil) -> some View {
 +        if hasTrack {
 +            IOSMiniPlayerBar(presentation: .legacyOverlay,
 +                             overlayHeight: horizontal || playerOnly ? barHeight : nil,
 +                             morphNamespace: horizontal ? barGlass : nil)
 +                .nowPlayingTransitionSource(in: nowPlayingTransition)
-+                .frame(width: horizontal ? playerWidth : nil)
++                .frame(width: horizontal ? playerWidth : foldedWidth)
 +                // 把播放条中线报给详情页，横屏封面据此决定高度。
 +                .background {
 +                    GeometryReader { proxy in
@@ -214,33 +226,196 @@ index 234d3d2..27cd4e7 100644
 +        }
 +    }
 +
-+    // imusic 1.2.1：竖屏导航折叠后，歌词条单独占一排，右侧留出圆钮的位置。
++    // imusic 1.2.2：竖屏导航折叠后，歌词条在播放栏上面单独占一排，整行宽。
 +    @ViewBuilder
 +    private func lyricRowSlot(barHeight: CGFloat) -> some View {
-+        HStack(spacing: 10) {
-+            LyricStripPill(morphing: false)
-+                .frame(maxWidth: .infinity)
-+                .clipShape(Capsule(style: .continuous))
-+                .nativeGlassCapsule()
-+                .glassMorphID("lyric", in: barGlass)
-+            Color.clear
-+                .frame(width: barHeight, height: barHeight)
-+        }
-+        .frame(height: barHeight)
++        LyricStripPill(morphing: false)
++            .frame(maxWidth: .infinity)
++            .frame(height: barHeight)
++            .clipShape(Capsule(style: .continuous))
++            .nativeGlassCapsule()
++            .glassMorphID("lyric", in: barGlass)
 +    }
 +
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
      /// slots have complementary widths that add up to the row, so they animate
      /// against each other: one grows exactly as much as the other shrinks.
-@@ -1015,6 +1109,120 @@ private struct BottomBarSlot<Content: View>: View {
+@@ -1015,6 +1110,306 @@ private struct BottomBarSlot<Content: View>: View {
      }
  }
  
-+/// imusic 1.2.1：竖屏导航折叠。默认是播放栏上方右端的一个玻璃圆钮，
-+/// 显示当前板块的原生图标；点一下向上弹出竖排胶囊（各板块原生图标，
-+/// 样式/配色与原底栏一致），点选切换并自动折叠，点胶囊外也收起。
-+/// 展开状态关在这一层，动画帧只重画它自己（同 BottomBarSlot 的理由）。
++/// 快速切换账号弹层内容：「我的」页顶栏 person.2 与底部小房子弹出选项
++/// 共用同一份（imusic 1.2.2 抽出），账号列表与切换动作都是上游原实现。
++private struct QuickAccountPopoverContent: View {
++    @Binding var isPresented: Bool
++    @EnvironmentObject private var account: AccountStore
++    @ObservedObject private var qqAuth = QQMusicAuth.shared
++    @ObservedObject private var extraAuth = ExtraPlatformAuthStore.shared
++
++    private struct QuickAccountItem: Identifiable {
++        let id: String
++        let nickname: String
++        let platformLabel: String
++        let avatarURL: URL?
++        let isActive: Bool
++        /// 这份保存的登录已经被平台判成过期，需要在名字后面提示重新登录。
++        var isExpired: Bool = false
++        let onSelect: () -> Void
++    }
++
++    private var quickAccountItems: [QuickAccountItem] {
++        var items: [QuickAccountItem] = []
++        for saved in account.savedAccounts {
++            let isActive = account.hasAuthCookie && account.authenticatedAccountID == saved.id
++            items.append(QuickAccountItem(
++                id: "ne:\(saved.id)",
++                nickname: saved.nickname.isEmpty ? "网易云账号" : saved.nickname,
++                platformLabel: "网易云",
++                avatarURL: saved.avatarUrl?.resizedImageURL(80),
++                isActive: isActive,
++                isExpired: AccountSessionHealth.isExpired(platform: .netease, id: String(saved.id)),
++                onSelect: {
++                    isPresented = false
++                    guard !isActive else { return }
++                    Task {
++                        do {
++                            try await account.switchSavedAccount(saved.id)
++                        } catch {
++                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
++                        }
++                    }
++                }
++            ))
++        }
++        for saved in qqAuth.savedAccounts {
++            let isActive = !account.hasAuthCookie && qqAuth.isLoggedIn && qqAuth.uin == saved.id
++            items.append(QuickAccountItem(
++                id: "qq:\(saved.id)",
++                nickname: saved.nickname.isEmpty ? "QQ音乐用户" : saved.nickname,
++                platformLabel: "QQ 音乐",
++                avatarURL: URL(string: saved.avatarURL),
++                isActive: isActive,
++                isExpired: AccountSessionHealth.isExpired(platform: .qq, id: saved.id),
++                onSelect: {
++                    isPresented = false
++                    guard !isActive else { return }
++                    Task {
++                        do {
++                            try await qqAuth.switchAccount(saved.id)
++                            await qqAuth.refreshLibrary()
++                            ToastCenter.shared.show("已切换至 QQ 音乐")
++                        } catch {
++                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
++                        }
++                    }
++                }
++            ))
++        }
++        for saved in extraAuth.savedAccounts {
++            let isActive = !account.hasAuthCookie && !qqAuth.isLoggedIn && extraAuth.isLoggedIn && extraAuth.activeAccountID == saved.id
++            items.append(QuickAccountItem(
++                id: "ex:\(saved.id)",
++                nickname: saved.nickname.isEmpty ? "\(saved.platform.displayName)用户" : saved.nickname,
++                platformLabel: saved.platform.displayName,
++                avatarURL: URL(string: saved.avatarURL),
++                isActive: isActive,
++                isExpired: AccountSessionHealth.isExpired(platform: saved.platform, id: saved.userID),
++                onSelect: {
++                    isPresented = false
++                    guard !isActive else { return }
++                    Task {
++                        do {
++                            try await extraAuth.switchAccount(saved.id)
++                            ToastCenter.shared.show("已切换至 \(saved.platform.displayName)")
++                        } catch {
++                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
++                        }
++                    }
++                }
++            ))
++        }
++        return items.sorted { lhs, rhs in
++            if lhs.isActive != rhs.isActive { return lhs.isActive }
++            return false
++        }
++    }
++
++    var body: some View {
++        let content = VStack(spacing: 2) {
++            if quickAccountItems.isEmpty {
++                Text("暂无已登录账号")
++                    .font(.system(size: 13))
++                    .foregroundStyle(.secondary)
++                    .frame(maxWidth: .infinity)
++                    .padding(.vertical, 12)
++            } else {
++                ForEach(quickAccountItems) { item in
++                    Button(action: item.onSelect) {
++                        HStack(spacing: 10) {
++                            if let avatarURL = item.avatarURL {
++                                CachedAsyncImage(url: avatarURL, animated: false)
++                                    .frame(width: 30, height: 30)
++                                    .clipShape(Circle())
++                            } else {
++                                Image(systemName: "person.crop.circle.fill")
++                                    .resizable()
++                                    .scaledToFit()
++                                    .frame(width: 30, height: 30)
++                                    .foregroundStyle(.secondary)
++                            }
++                            VStack(alignment: .leading, spacing: 2) {
++                                Text(item.nickname)
++                                    .font(.system(size: 14, weight: .semibold))
++                                    .foregroundStyle(.primary)
++                                    .lineLimit(1)
++                                if item.isExpired {
++                                    Text("（登录过期，请重新登录）")
++                                        .font(.system(size: 11))
++                                        .foregroundStyle(.orange)
++                                        .lineLimit(1)
++                                }
++                                Text(item.platformLabel)
++                                    .font(.system(size: 11))
++                                    .foregroundStyle(.secondary)
++                                    .lineLimit(1)
++                            }
++                            Spacer(minLength: 4)
++                            if item.isActive {
++                                Image(systemName: "checkmark")
++                                    .font(.system(size: 13, weight: .semibold))
++                                    .foregroundStyle(Theme.accent)
++                            }
++                        }
++                        .padding(.horizontal, 10)
++                        .padding(.vertical, 9)
++                        .frame(maxWidth: .infinity, alignment: .leading)
++                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
++                    }
++                    .buttonStyle(.plain)
++                }
++            }
++        }
++        .padding(6)
++        .frame(width: 244)
++
++        if #available(iOS 16.4, *) {
++            content.presentationCompactAdaptation(.popover)
++        } else {
++            content
++        }
++    }
++}
++
++/// imusic 1.2.2：竖屏导航折叠。小房子胶囊与播放栏同一排等高齐平
++/// （播放栏向左收缩，相距约一毫米），点一下向上弹出竖排选项胶囊：
++/// 账号切换、搜索、主页、我的（只列设置里开启的板块）。图标样式与
++/// 配色全部原生原样。展开状态关在这一层，动画帧只重画它自己
++/// （同 BottomBarSlot 的理由）。
 +private struct FoldedNavSlot: View {
++    /// 小房子胶囊尺寸：宽 68、高与迷你播放栏一致，两者齐平。
++    static let capsuleWidth: CGFloat = 68
++    static let capsuleHeight: CGFloat = Theme.Layout.FloatingChrome.miniPlayerHeight
++
 +    let items: [GlassTabBar.Item]
 +    @Binding var selection: IOSTab
 +    let activeTab: IOSTab
@@ -251,33 +426,34 @@ index 234d3d2..27cd4e7 100644
 +    var onReselect: (IOSTab) -> Void = { _ in }
 +
 +    @State private var expanded = false
++    @State private var showAccountPopover = false
 +
 +    private let spring = Animation.spring(response: 0.38, dampingFraction: 0.82)
-+    private let circleSize: CGFloat = 64
 +
-+    private var currentItem: GlassTabBar.Item? {
-+        items.first { $0.tab == activeTab } ?? items.first
++    /// 弹出选项顺序（账号切换单独排在最上面）：搜索、主页、我的。
++    private var orderedItems: [GlassTabBar.Item] {
++        [IOSTab.search, .home, .library].compactMap { tab in
++            items.first { $0.tab == tab }
++        }
 +    }
 +
 +    var body: some View {
 +        ZStack(alignment: .bottomTrailing) {
 +            if expanded {
-+                // 点胶囊外收起：展开期间整屏先接住这一下点击。
++                // 点选项外收起：展开期间整屏先接住这一下点击。
 +                Color.clear
 +                    .contentShape(Rectangle())
 +                    .onTapGesture { setExpanded(false) }
 +            }
 +
-+            Group {
++            VStack(alignment: .trailing,
++                   spacing: Theme.Layout.FloatingChrome.barSpacing) {
 +                if expanded {
-+                    capsule
++                    optionsCapsule
 +                        .transition(.scale(scale: 0.55, anchor: .bottom)
 +                            .combined(with: .opacity))
-+                } else {
-+                    circleButton
-+                        .transition(.scale(scale: 0.8, anchor: .bottom)
-+                            .combined(with: .opacity))
 +                }
++                houseCapsule
 +            }
 +            .padding(.trailing, sideInset)
 +            .padding(.bottom, bottomPadding)
@@ -292,29 +468,48 @@ index 234d3d2..27cd4e7 100644
 +        withAnimation(spring) { expanded = next }
 +    }
 +
-+    private var circleButton: some View {
++    private var houseCapsule: some View {
 +        Button {
-+            setExpanded(true)
++            setExpanded(!expanded)
 +        } label: {
-+            Image(systemName: currentItem?.icon ?? "house")
++            Image(systemName: "house")
 +                .font(.system(size: 23, weight: .semibold))
 +                .symbolVariant(.fill)
 +                .foregroundStyle(Theme.accent)
-+                .frame(width: circleSize, height: circleSize)
++                .frame(width: Self.capsuleWidth, height: Self.capsuleHeight)
 +                .overlay {
-+                    Circle().strokeBorder(.white.opacity(dark ? 0.08 : 0.22), lineWidth: 0.5)
++                    Capsule(style: .continuous)
++                        .strokeBorder(.white.opacity(dark ? 0.08 : 0.22), lineWidth: 0.5)
 +                }
-+                .contentShape(Circle())
++                .contentShape(Capsule(style: .continuous))
 +        }
 +        .buttonStyle(.plain)
-+        .nativeGlassCircle()
++        .nativeGlassCapsule()
 +        .glassMorphID("nav", in: namespace)
-+        .accessibilityLabel("展开导航")
++        .accessibilityLabel(expanded ? "收起导航" : "展开导航")
++        // 账号切换与「我的」页顶栏 person.2 同一个入口、同一份内容。
++        .popover(isPresented: $showAccountPopover,
++                 attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
++            QuickAccountPopoverContent(isPresented: $showAccountPopover)
++        }
 +    }
 +
-+    private var capsule: some View {
++    private var optionsCapsule: some View {
 +        VStack(spacing: 4) {
-+            ForEach(items) { item in
++            Button {
++                setExpanded(false)
++                showAccountPopover = true
++            } label: {
++                Image(systemName: "person.2")
++                    .font(.system(size: 23, weight: .semibold))
++                    .foregroundStyle(Color.primary.opacity(0.8))
++                    .frame(width: 56, height: 56)
++                    .contentShape(Rectangle())
++            }
++            .buttonStyle(.plain)
++            .accessibilityLabel("快速切换账号")
++
++            ForEach(orderedItems) { item in
 +                let isCurrent = item.tab == activeTab
 +                Button {
 +                    if isCurrent {
@@ -346,13 +541,182 @@ index 234d3d2..27cd4e7 100644
 +        }
 +        .padding(4)
 +        .nativeGlassCapsule()
-+        .glassMorphID("nav", in: namespace)
 +    }
 +}
 +
  private enum NowPlayingTransitionID {
      static let surface = "now-playing-surface"
  }
+@@ -1582,160 +1977,6 @@ struct IOSLibraryView: View {
+         }
+     }
+ 
+-    private struct QuickAccountItem: Identifiable {
+-        let id: String
+-        let nickname: String
+-        let platformLabel: String
+-        let avatarURL: URL?
+-        let isActive: Bool
+-        /// 这份保存的登录已经被平台判成过期，需要在名字后面提示重新登录。
+-        var isExpired: Bool = false
+-        let onSelect: () -> Void
+-    }
+-
+-    private var quickAccountItems: [QuickAccountItem] {
+-        var items: [QuickAccountItem] = []
+-        for saved in account.savedAccounts {
+-            let isActive = account.hasAuthCookie && account.authenticatedAccountID == saved.id
+-            items.append(QuickAccountItem(
+-                id: "ne:\(saved.id)",
+-                nickname: saved.nickname.isEmpty ? "网易云账号" : saved.nickname,
+-                platformLabel: "网易云",
+-                avatarURL: saved.avatarUrl?.resizedImageURL(80),
+-                isActive: isActive,
+-                isExpired: AccountSessionHealth.isExpired(platform: .netease, id: String(saved.id)),
+-                onSelect: {
+-                    showQuickAccountPopover = false
+-                    guard !isActive else { return }
+-                    Task {
+-                        do {
+-                            try await account.switchSavedAccount(saved.id)
+-                        } catch {
+-                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
+-                        }
+-                    }
+-                }
+-            ))
+-        }
+-        for saved in qqAuth.savedAccounts {
+-            let isActive = !account.hasAuthCookie && qqAuth.isLoggedIn && qqAuth.uin == saved.id
+-            items.append(QuickAccountItem(
+-                id: "qq:\(saved.id)",
+-                nickname: saved.nickname.isEmpty ? "QQ音乐用户" : saved.nickname,
+-                platformLabel: "QQ 音乐",
+-                avatarURL: URL(string: saved.avatarURL),
+-                isActive: isActive,
+-                isExpired: AccountSessionHealth.isExpired(platform: .qq, id: saved.id),
+-                onSelect: {
+-                    showQuickAccountPopover = false
+-                    guard !isActive else { return }
+-                    Task {
+-                        do {
+-                            try await qqAuth.switchAccount(saved.id)
+-                            await qqAuth.refreshLibrary()
+-                            ToastCenter.shared.show("已切换至 QQ 音乐")
+-                        } catch {
+-                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
+-                        }
+-                    }
+-                }
+-            ))
+-        }
+-        for saved in extraAuth.savedAccounts {
+-            let isActive = !account.hasAuthCookie && !qqAuth.isLoggedIn && extraAuth.isLoggedIn && extraAuth.activeAccountID == saved.id
+-            items.append(QuickAccountItem(
+-                id: "ex:\(saved.id)",
+-                nickname: saved.nickname.isEmpty ? "\(saved.platform.displayName)用户" : saved.nickname,
+-                platformLabel: saved.platform.displayName,
+-                avatarURL: URL(string: saved.avatarURL),
+-                isActive: isActive,
+-                isExpired: AccountSessionHealth.isExpired(platform: saved.platform, id: saved.userID),
+-                onSelect: {
+-                    showQuickAccountPopover = false
+-                    guard !isActive else { return }
+-                    Task {
+-                        do {
+-                            try await extraAuth.switchAccount(saved.id)
+-                            ToastCenter.shared.show("已切换至 \(saved.platform.displayName)")
+-                        } catch {
+-                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
+-                        }
+-                    }
+-                }
+-            ))
+-        }
+-        return items.sorted { lhs, rhs in
+-            if lhs.isActive != rhs.isActive { return lhs.isActive }
+-            return false
+-        }
+-    }
+-
+-    @ViewBuilder
+-    private var quickAccountPopoverContent: some View {
+-        let content = VStack(spacing: 2) {
+-            if quickAccountItems.isEmpty {
+-                Text("暂无已登录账号")
+-                    .font(.system(size: 13))
+-                    .foregroundStyle(.secondary)
+-                    .frame(maxWidth: .infinity)
+-                    .padding(.vertical, 12)
+-            } else {
+-                ForEach(quickAccountItems) { item in
+-                    Button(action: item.onSelect) {
+-                        HStack(spacing: 10) {
+-                            if let avatarURL = item.avatarURL {
+-                                CachedAsyncImage(url: avatarURL, animated: false)
+-                                    .frame(width: 30, height: 30)
+-                                    .clipShape(Circle())
+-                            } else {
+-                                Image(systemName: "person.crop.circle.fill")
+-                                    .resizable()
+-                                    .scaledToFit()
+-                                    .frame(width: 30, height: 30)
+-                                    .foregroundStyle(.secondary)
+-                            }
+-                            VStack(alignment: .leading, spacing: 2) {
+-                                Text(item.nickname)
+-                                    .font(.system(size: 14, weight: .semibold))
+-                                    .foregroundStyle(.primary)
+-                                    .lineLimit(1)
+-                                if item.isExpired {
+-                                    Text("（登录过期，请重新登录）")
+-                                        .font(.system(size: 11))
+-                                        .foregroundStyle(.orange)
+-                                        .lineLimit(1)
+-                                }
+-                                Text(item.platformLabel)
+-                                    .font(.system(size: 11))
+-                                    .foregroundStyle(.secondary)
+-                                    .lineLimit(1)
+-                            }
+-                            Spacer(minLength: 4)
+-                            if item.isActive {
+-                                Image(systemName: "checkmark")
+-                                    .font(.system(size: 13, weight: .semibold))
+-                                    .foregroundStyle(Theme.accent)
+-                            }
+-                        }
+-                        .padding(.horizontal, 10)
+-                        .padding(.vertical, 9)
+-                        .frame(maxWidth: .infinity, alignment: .leading)
+-                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+-                    }
+-                    .buttonStyle(.plain)
+-                }
+-            }
+-        }
+-        .padding(6)
+-        .frame(width: 244)
+-
+-        if #available(iOS 16.4, *) {
+-            content.presentationCompactAdaptation(.popover)
+-        } else {
+-            content
+-        }
+-    }
+-
+     @Environment(\.presentSettingsSheet) private var presentSettingsSheet
+     @Environment(\.openSearch) private var openSearch
+     @EnvironmentObject private var settings: SettingsManager
+@@ -1807,7 +2048,7 @@ struct IOSLibraryView: View {
+                     }
+                     .accessibilityLabel("快速切换账号")
+                     .popover(isPresented: $showQuickAccountPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+-                        quickAccountPopoverContent
++                        QuickAccountPopoverContent(isPresented: $showQuickAccountPopover)
+                     }
+                     // 私信入口只留给网易云：QQ 音乐那套顶栏不放私信。
+                     if account.activePlatform == .netease {
 diff --git a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
 index 34f348d..6e8a65e 100644
 --- a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
