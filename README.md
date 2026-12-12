@@ -1,7 +1,15 @@
 # imusic — Antunes 的 Gnoix 插件版
 
 把 Anyu1014/Antunes（聚合音乐客户端：网易云 / QQ / 酷狗 / 汽水 / 波点）
-做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.2.7**。
+做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.2.8**。
+
+## 1.2.8 是什么
+
+1.2.7 手机实测不闪退了，但交叉淡化没生效（播到结尾才切歌）。
+根因：尾巴 seek 完成瞬间立刻判 item readyToPlay，新 item 状态多半
+还是 .unknown，于是每次都放弃淡化。改为轮询等 item 真正就绪
+（准备看门狗兜底，留至少 1 秒淡化窗口），就绪后按引擎当前进度
+重新对齐 seek 再接力；绝不用 preroll。未经手机验证。
 
 ## 1.2.7 是什么
 
