@@ -24,7 +24,7 @@ public final class AntunesModule: GnoixModule {
             title: "imusic",
             iconSystemName: "music.note",
             order: 30,
-            version: "1.3.0"
+            version: "1.3.1"
         )
     }
 

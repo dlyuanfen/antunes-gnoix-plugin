@@ -2428,3 +2428,95 @@ index b15bfac..ce6868a 100644
              // 与安卓一致：「冷启动板块」单独成组，紧跟在「播放与音效」之后。
              Section("启动") {
                  Picker("冷启动板块", selection: $startTab) {
+diff --git a/Sources/Kumone/Core/Player/CustomSource/CustomSourceAudioFiles.swift b/Sources/Kumone/Core/Player/CustomSource/CustomSourceAudioFiles.swift
+--- a/Sources/Kumone/Core/Player/CustomSource/CustomSourceAudioFiles.swift
++++ b/Sources/Kumone/Core/Player/CustomSource/CustomSourceAudioFiles.swift
+@@ -36,8 +36,11 @@
+         let platform: String
+     }
+ 
+-    static let shared = CustomSourceAudioFiles(directory: (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory)
+-        .appendingPathComponent("AnTunes-SharedCustomAudio-v1", isDirectory: true))
++    nonisolated static var cacheDirectory: URL {
++        (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory)
++            .appendingPathComponent("AnTunes-SharedCustomAudio-v1", isDirectory: true)
++    }
++    static let shared = CustomSourceAudioFiles(directory: cacheDirectory)
+     private final class Reference {
+         weak var clip: Clip?
+         init(_ clip: Clip) { self.clip = clip }
+@@ -51,6 +54,54 @@
+     init(directory: URL) {
+         self.directory = directory
+         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
++        Self.sweep(directory)
++    }
++
++    /// 启动扫旧文件：跨重启的落盘条目也纳入 6 首/600MB LRU 上限，
++    /// 按修改时间保留最新，超出的整组（音频+元信息）删掉。
++    private static func sweep(_ directory: URL) {
++        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
++        guard let urls = try? FileManager.default.contentsOfDirectory(
++            at: directory, includingPropertiesForKeys: Array(keys)) else { return }
++        var groups: [String: (urls: [URL], size: Int64, modified: Date)] = [:]
++        for url in urls {
++            let values = try? url.resourceValues(forKeys: keys)
++            guard values?.isRegularFile == true else { continue }
++            let base = url.deletingPathExtension().lastPathComponent
++            var group = groups[base] ?? ([], 0, .distantPast)
++            group.urls.append(url)
++            group.size += Int64(values?.fileSize ?? 0)
++            group.modified = max(group.modified, values?.contentModificationDate ?? .distantPast)
++            groups[base] = group
++        }
++        var kept = 0
++        var keptBytes: Int64 = 0
++        for group in groups.values.sorted(by: { $0.modified > $1.modified }) {
++            if kept == 0 || (kept < 6 && keptBytes + group.size <= 600 * 1024 * 1024) {
++                kept += 1
++                keptBytes += group.size
++            } else {
++                for url in group.urls { try? FileManager.default.removeItem(at: url) }
++            }
++        }
++    }
++
++    /// 清除落盘缓存；正在播放/预装载持有的 Clip 文件保留。
++    func clearStored() {
++        let protected = Set(living.values.compactMap { $0.clip?.url.deletingPathExtension().lastPathComponent })
++        guard let urls = try? FileManager.default.contentsOfDirectory(
++            at: directory, includingPropertiesForKeys: nil) else { return }
++        let storedBases = Set(urls.filter { $0.pathExtension == "json" }
++            .map { $0.deletingPathExtension().lastPathComponent })
++        for url in urls {
++            let base = url.deletingPathExtension().lastPathComponent
++            if storedBases.contains(base) && !protected.contains(base) {
++                try? FileManager.default.removeItem(at: url)
++            }
++        }
++        recent = recent.filter { protected.contains($0.value.url.deletingPathExtension().lastPathComponent) }
++        order = order.filter { recent[$0] != nil }
++        living = living.filter { $0.value.clip != nil }
+     }
+ 
+     private func baseName(_ key: Key) -> String {
+diff --git a/Sources/Kumone/Core/Storage/StorageSpaceModel.swift b/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
+--- a/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
++++ b/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
+@@ -30,7 +30,7 @@
+         #if os(macOS)
+         [KumoneDirectories.caches("Audio")]
+         #else
+-        [AudioCache.shared.directory, FLACFileStore.directory]
++        [AudioCache.shared.directory, FLACFileStore.directory, CustomSourceAudioFiles.cacheDirectory]
+         #endif
+     }
+ 
+@@ -69,6 +69,7 @@
+                 #else
+                 try await AudioCache.shared.clear()
+                 FLACFileStore.clearAll()
++                await CustomSourceAudioFiles.shared.clearStored()
+                 #endif
+                 await DownloadManager.shared.refreshCachedTracks()
+                 message = String(localized: "歌曲缓存已清除")
