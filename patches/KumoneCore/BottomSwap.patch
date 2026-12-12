@@ -566,6 +566,15 @@ diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/K
 index f5a1a9a..1b0b60d 100644
 --- a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+@@ -258,7 +258,7 @@
+         .navigationBarTitleDisplayMode(.inline)
+         .toolbarBackground(.hidden, for: .navigationBar)
+         .progressiveTopBarInLandscape()
+-        .background(Platform.windowBackgroundColor.ignoresSafeArea())
++        .background { Platform.windowBackgroundColor.ignoresSafeArea() }
+         .scrollDismissesKeyboard(.interactively)
+         #endif
+     }
 @@ -427,8 +427,12 @@ struct PlaylistDetailView: View {
              // 免得同一页出现两个入口。
              if landscapeLeftWidth == nil {
@@ -738,7 +747,7 @@ index 234d3d2..6a171e4 100644
                  }
                  }
                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-@@ -509,7 +553,6 @@ public struct IOSMainWindow: View {
+@@ -509,9 +553,8 @@ public struct IOSMainWindow: View {
                  }
                  // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
                  .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -746,6 +755,9 @@ index 234d3d2..6a171e4 100644
              }
              // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
              // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
+-            .background(pageBackground(activeTab).ignoresSafeArea())
++            .background { pageBackground(activeTab).ignoresSafeArea() }
+         }
 @@ -518,6 +561,70 @@ public struct IOSMainWindow: View {
          .animation(AppAnimation.standard, value: player.hasCurrentTrack)
      }
@@ -1395,3 +1407,39 @@ index b15bfac..ce6868a 100644
              // 与安卓一致：「冷启动板块」单独成组，紧跟在「播放与音效」之后。
              Section("启动") {
                  Picker("冷启动板块", selection: $startTab) {
+diff --git a/Sources/Kumone/Features/Detail/AlbumDetailView.swift b/Sources/Kumone/Features/Detail/AlbumDetailView.swift
+--- a/Sources/Kumone/Features/Detail/AlbumDetailView.swift
++++ b/Sources/Kumone/Features/Detail/AlbumDetailView.swift
+@@ -75,7 +75,7 @@
+             }
+         }
+         .navigationBarTitleDisplayMode(.inline)
+-        .background(Platform.windowBackgroundColor.ignoresSafeArea())
++        .background { Platform.windowBackgroundColor.ignoresSafeArea() }
+         #else
+         portraitContents
+             .navigationTitle(album?.name ?? String(localized: "专辑"))
+diff --git a/Sources/Kumone/Features/Detail/ArtistDetailView.swift b/Sources/Kumone/Features/Detail/ArtistDetailView.swift
+--- a/Sources/Kumone/Features/Detail/ArtistDetailView.swift
++++ b/Sources/Kumone/Features/Detail/ArtistDetailView.swift
+@@ -39,7 +39,7 @@
+                 }
+             }
+             .navigationBarTitleDisplayMode(.inline)
+-            .background(Platform.windowBackgroundColor.ignoresSafeArea())
++            .background { Platform.windowBackgroundColor.ignoresSafeArea() }
+             #else
+             portraitContents
+                 .navigationTitle(artist?.name ?? String(localized: "歌手"))
+diff --git a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift b/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
+--- a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
++++ b/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
+@@ -288,7 +288,7 @@
+                 .ignoresSafeArea(.container, edges: .top)
+             }
+         }
+-        .background(surface.ignoresSafeArea())
++        .background { surface.ignoresSafeArea() }
+         .environment(\.colorScheme, artworkColorScheme ?? systemColorScheme)
+         .preference(key: CoverFlowSurfacePreference.self, value: showsCoverFlow)
+         .toolbarBackground(.hidden, for: .navigationBar)
