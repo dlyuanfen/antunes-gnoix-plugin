@@ -1,13 +1,40 @@
 diff --git a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
-index 1239b76..3e5d83e 100644
+index 1239b76..ae4320d 100644
 --- a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
 +++ b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
-@@ -248,7 +248,12 @@ final class PlayerService: ObservableObject {
+@@ -175,7 +175,11 @@ final class PlayerService: ObservableObject {
+     @Published private(set) var shuffleEnabled = false
+     @Published var volume: Float = 1 {
+         didSet {
+-            engine.volume = volume
++            // 交叉淡化进行中音量由淡化任务逐帧写（以 volume 为目标），
++            // 这里直写会把淡入中的新歌瞬间拉满。
++            if !crossfadeFading {
++                engine.volume = volume
++            }
+             UserDefaults.standard.set(volume, forKey: "player.volume")
+         }
+     }
+@@ -210,7 +214,10 @@ final class PlayerService: ObservableObject {
+ 
+     // MARK: - Engine
+ 
+-    private let engine = AVPlayer()
++    /// 当前播放器。双播放器交叉淡化时与 `nextPlayer` 交换引用：
++    /// 预装载的下一首提升为当前，旧播放器淡出后变回备用。所有读写
++    /// 都经这个变量，交换后暂停/切歌/拖动天然作用在新歌上。
++    private var engine = AVPlayer()
+ 
+     // MARK: - FLAC（帧精确）播放器
+     // AVFoundation 解码 FLAC 时 seek 不落在精确帧上（同一文件按 t 跳转后解出的采样
+@@ -248,7 +255,14 @@ final class PlayerService: ObservableObject {
      }
  
      /// 新歌起播：从 0 淡到用户音量，避免「砰」地一声直接满音量。
 +    /// 交叉淡化已武装时，这里就是新歌真正出声的时刻：改走双播放器重叠淡化。
      private func fadeIn(duration: TimeInterval = 0.32) {
++        // 双播放器淡化进行中音量由淡化任务写，别被普通淡入打断。
++        if crossfadeFading, fadingOutPlayer != nil { return }
 +        if crossfadeArmed {
 +            beginCrossfadeFade()
 +            return
@@ -15,7 +42,7 @@ index 1239b76..3e5d83e 100644
          fadeTask?.cancel()
          let target = volume
          guard target > 0 else { return }
-@@ -271,6 +276,533 @@ final class PlayerService: ObservableObject {
+@@ -271,6 +285,1086 @@ final class PlayerService: ObservableObject {
          let factor = Float(max(0, remaining / 0.3))
          applyOutputVolume(volume * factor)
      }
@@ -63,6 +90,546 @@ index 1239b76..3e5d83e 100644
 +    private var crossfadeOverlapping = false
 +    private var crossfadeOverlapTask: Task<Void, Never>?
 +
++    // MARK: - 双播放器交叉淡化（1.3.0）
++    //
++    // 1.2.9 尾巴接力骨架的断档源于 advance 时才解析/装载新歌：尾巴在
++    // 播旧歌，引擎装载新歌的停顿（解析、replaceCurrentItem、缓冲）
++    // 直接变成 100–200ms 近静默，重叠修不掉。
++    //
++    // 1.3.0 真正双播放器：当前歌剩约过渡长度+10 秒时，把下一首预解析
++    // 并装载到第二播放器（静音、等 readyToPlay+缓冲足够）；到过渡点
++    // 第二播放器直接 play 淡入、当前播放器淡出，两者真正重叠；淡化
++    // 开始即交换 engine 引用提升新歌（状态/队列/歌词/锁屏同步切换，
++    // 暂停/切歌/拖动天然作用在新歌上），旧播放器淡出后变回备用。
++    // 不搬活 AVPlayerItem（1.2.3 闪退）、不用 preroll（1.2.5 闪退）。
++    // 频谱/EQ 给预装载 item 独立 store 的 tap（见 AudioSpectrum
++    // DetachedTap），提升时 adopt，频谱/EQ 无缝跟过去。
++    //
++    // 预解析只走窄路径（本地文件→缓存→官方→自定义音源，镜像
++    // resolveAndLoad 的顺序与设置）；跨官方/账号层/音质优先/FLAC
++    // 下一首不预装载。预装载任何一步失败都放弃并回退 1.2.9 尾巴
++    // 路径，绝不断档更不能闪退。
++    private var nextPlayer = AVPlayer()
++    private struct PreloadedNext {
++        let forTrackID: Int
++        let track: Track
++        let fromPlayNext: Bool
++        let queueIndex: Int
++        let expectedCurrentIndex: Int
++        let item: AVPlayerItem
++        var ready = false
++        let servedQuality: String?
++        let playingOffline: Bool
++        let borrowedPlatform: String?
++        let customSourcePlatform: String?
++        let durationSeconds: TimeInterval
++        let remoteURL: URL?
++        let cacheLease: UUID?
++        let offlineLease: OfflinePlaybackLease?
++        #if os(iOS)
++        let detachedTap: AudioSpectrum.DetachedTap?
++        #endif
++        let directCustomStream: CustomSourceResolver.ResolvedStream?
++        let cachedStreamToSave: CachedStream?
++    }
++    private var preloadedNext: PreloadedNext?
++    private var preloadTask: Task<Void, Never>?
++    private var preloadGeneration = 0
++    /// 预装载失败过的当前歌曲 id，本曲内不再重试、回退尾巴路径。
++    private var preloadFailedForTrackID: Int?
++    /// 淡出中的旧播放器（提升后 engine 已指向新歌）。
++    private var fadingOutPlayer: AVPlayer?
++    private var fadingEndObserver: NSObjectProtocol?
++    private var fadingResourceLoader: CachingAudioResourceLoader?
++    private var fadingCacheLease: UUID?
++    private var fadingOfflineLease: OfflinePlaybackLease?
++
++    /// 双播放器路径是否接管这一 tick。true=预装载中/等过渡点/已开始
++    /// 淡化；false=回退尾巴路径。
++    private func handleDualPreload(remaining: TimeInterval, current: Track, next: Track) -> Bool {
++        #if os(iOS)
++        if preloadFailedForTrackID == current.id { return false }
++        if let pre = preloadedNext {
++            guard pre.forTrackID == current.id, pre.track.id == next.id,
++                  preloadQueueStillMatches(pre) else {
++                clearPreload(markFailed: false)
++                return false
++            }
++            if remaining > crossfadeDuration + 12 {
++                // 拖回去了：预装载作废，之后重新触发。
++                clearPreload(markFailed: false)
++                return false
++            }
++            if remaining > crossfadeDuration { return true }
++            if pre.ready {
++                beginDualCrossfade(pre)
++                return true
++            }
++            // 到过渡点还没就绪：放弃预装载，回退尾巴路径。
++            clearPreload(markFailed: true)
++            return false
++        }
++        if preloadTask != nil {
++            if remaining <= crossfadeDuration {
++                clearPreload(markFailed: true)
++                return false
++            }
++            return true
++        }
++        let mode = PlaybackSources.shared.mode
++        guard remaining <= crossfadeDuration + 10,
++              remaining > crossfadeDuration + 1,
++              next.duration > crossfadeDuration + 5,
++              !next.isCloud,
++              selectedCustomStream == nil, !bypassLocalOnce,
++              mode != .qualityPriority, mode != .accounts,
++              activeOfficialPlatform(for: next, mode: mode) == nil
++        else { return false }
++        startPreload(current: current, next: next)
++        return true
++        #else
++        return false
++        #endif
++    }
++
++    private func preloadQueueStillMatches(_ pre: PreloadedNext) -> Bool {
++        if pre.fromPlayNext {
++            return playNextList.first?.id == pre.track.id
++        }
++        return currentIndex == pre.expectedCurrentIndex
++            && pre.queueIndex < activeQueue.count
++            && activeQueue[pre.queueIndex].id == pre.track.id
++    }
++
++    private func startPreload(current: Track, next: Track) {
++        let fromPlayNext = playNextList.first?.id == next.id
++        let queueIndex: Int
++        if fromPlayNext {
++            queueIndex = currentIndex
++        } else if currentIndex + 1 < activeQueue.count {
++            queueIndex = currentIndex + 1
++        } else {
++            queueIndex = 0
++        }
++        preloadGeneration += 1
++        let generation = preloadGeneration
++        let resolveGen = resolveGeneration
++        preloadTask = Task { [weak self] in
++            guard let self else { return }
++            let pre = await self.resolvePreload(current: current, next: next,
++                                                fromPlayNext: fromPlayNext,
++                                                queueIndex: queueIndex,
++                                                expectedCurrentIndex: self.currentIndex,
++                                                generation: generation,
++                                                resolveGen: resolveGen)
++            guard !Task.isCancelled, self.preloadGeneration == generation,
++                  self.currentTrack?.id == current.id else {
++                if let pre { self.releasePreloadLeases(pre) }
++                return
++            }
++            guard let pre else {
++                self.preloadTask = nil
++                self.preloadFailedForTrackID = current.id
++                return
++            }
++            self.preloadedNext = pre
++            self.nextPlayer.volume = 0
++            self.nextPlayer.automaticallyWaitsToMinimizeStalling = false
++            self.nextPlayer.replaceCurrentItem(with: pre.item)
++            // 等就绪+缓冲足够。超时/失败放弃预装载（maybeBeginCrossfade
++            // 在过渡点也会兜底），回退尾巴路径。
++            let deadline = ContinuousClock.now + .seconds(25)
++            while !Task.isCancelled {
++                guard self.preloadGeneration == generation,
++                      self.preloadedNext?.item === pre.item else { return }
++                switch pre.item.status {
++                case .readyToPlay:
++                    let buffered = pre.item.loadedTimeRanges.first?.timeRangeValue.end.seconds ?? 0
++                    if pre.item.isPlaybackLikelyToKeepUp || buffered >= 3
++                        || (pre.remoteURL == nil) {
++                        self.preloadedNext?.ready = true
++                        self.preloadTask = nil
++                        return
++                    }
++                case .failed:
++                    self.clearPreload(markFailed: true)
++                    return
++                default:
++                    break
++                }
++                if ContinuousClock.now >= deadline {
++                    self.clearPreload(markFailed: true)
++                    return
++                }
++                try? await Task.sleep(nanoseconds: 100_000_000)
++            }
++        }
++    }
++
++    /// 窄路径预解析下一首：本地文件→缓存→官方→自定义，镜像
++    /// resolveAndLoad 的顺序。任何一步不满足返回 nil 回退尾巴路径；
++    /// 已取得的租约在失败时释放。绝不写当前播放状态。
++    private func resolvePreload(current: Track, next: Track, fromPlayNext: Bool,
++                                queueIndex: Int, expectedCurrentIndex: Int,
++                                generation: Int, resolveGen: Int) async -> PreloadedNext? {
++        let preferred = SettingsManager.shared.audioQuality
++        let mode = PlaybackSources.shared.mode
++        let accountScope = offlineAccountScope
++        var url: URL?
++        var servedQuality: String?
++        var playingOffline = false
++        var borrowedPlatform: String?
++        var customSourcePlatform: String?
++        var durationSeconds: TimeInterval = next.duration
++        var remoteURL: URL?
++        var cacheLease: UUID?
++        var offlineLease: OfflinePlaybackLease?
++        var directStream: CustomSourceResolver.ResolvedStream?
++        var cachedStreamToSave: CachedStream?
++
++        func bail() -> PreloadedNext? {
++            if let cacheLease { releaseAudioCacheLease(cacheLease) }
++            if let offlineLease { Task { try? await OfflineStore.shared.release(offlineLease) } }
++            return nil
++        }
++        func stillValid() -> Bool {
++            !Task.isCancelled && preloadGeneration == generation
++                && resolveGeneration == resolveGen
++                && currentTrack?.id == current.id
++        }
++
++        // 1. 本地已下载文件。
++        var lease = await LocalCopyFinder.lease(for: next, quality: preferred,
++                                                accountScope: accountScope)
++        if lease == nil {
++            lease = await acquireOfflineLease(for: next, generation: resolveGen)
++        }
++        if let lease {
++            guard stillValid() else {
++                Task { try? await OfflineStore.shared.release(lease) }
++                return nil
++            }
++            if isLocalFLACFile(lease.url, formatHint: lease.descriptor.identity.format) {
++                Task { try? await OfflineStore.shared.release(lease) }
++                return nil
++            }
++            offlineLease = lease
++            url = lease.url
++            playingOffline = true
++            servedQuality = AudioQuality.confirmedTier(
++                measured: lease.measuredQuality,
++                declared: lease.descriptor.identity.quality)
++            if lease.descriptor.duration > 0 {
++                durationSeconds = lease.descriptor.duration
++            }
++        }
++
++        // 2. 整首缓存。
++        if url == nil, SettingsManager.shared.enableAudioCache {
++            let provider = trackSourcePlatform(next).platform
++            let quality = preferred.atMost(in: AudioQuality.choices(for: provider)).rawValue
++            if let cached = try? await AudioCache.shared.entry(for: next.id,
++                                                               requestedQuality: quality) {
++                guard stillValid() else { return bail() }
++                if isLocalFLACFile(cached.fileURL) { return bail() }
++                cacheLease = await AudioCache.shared.retain(cached)
++                guard stillValid() else { return bail() }
++                url = cached.fileURL
++                servedQuality = cached.metadata.servedQuality
++                let sourcePlatform = trackSourcePlatform(next)
++                borrowedPlatform = sourcePlatform != AccountStore.shared.activePlatform.source
++                    ? sourcePlatform.displayTag : nil
++            }
++        }
++
++        // 3. 自定义音源模式：命中即播的第一个候选。
++        if url == nil, mode == .custom {
++            guard CustomSourceStore.shared.hasEnabledSources else { return bail() }
++            let candidates = await CustomSourceResolver.availableQualities(
++                track: next, ceiling: preferred, firstFoundOnly: true)
++            guard stillValid() else { return bail() }
++            guard let stream = candidates.first(where: { !$0.stream.isFLAC })?.stream
++            else { return bail() }
++            url = stream.url
++            remoteURL = stream.url
++            servedQuality = stream.quality
++            borrowedPlatform = stream.scriptName
++            customSourcePlatform = stream.sourcePlatform
++            directStream = stream
++        }
++
++        // 4. 官方层；拿不到再试自定义（路径优先顺序，账号层跳过）。
++        if url == nil, mode.allowsOfficial {
++            let provider = trackSourcePlatform(next).platform
++            let official = await resolveOfficialPlayback(
++                for: next, officialTrack: next, provider: provider,
++                crossOfficial: false, preferred: preferred, strictTier: nil,
++                activeOfficial: nil, generation: resolveGen)
++            guard stillValid() else { return bail() }
++            if let official, !official.isTrial, !official.isFLAC {
++                url = official.url
++                remoteURL = official.url
++                servedQuality = official.servedQuality
++                borrowedPlatform = official.platform != AccountStore.shared.activePlatform.source
++                    ? official.platform.displayTag : nil
++                if let ms = official.data?.time, ms > 0 {
++                    durationSeconds = TimeInterval(ms) / 1000
++                }
++                cachedStreamToSave = CachedStream(trackID: next.id, url: official.url,
++                                                  timeMS: official.data?.time,
++                                                  quality: official.servedQuality,
++                                                  savedAt: Date())
++            } else if mode.allowsCustom, CustomSourceStore.shared.hasEnabledSources {
++                let candidates = await CustomSourceResolver.availableQualities(
++                    track: next, ceiling: preferred, firstFoundOnly: true)
++                guard stillValid() else { return bail() }
++                guard let stream = candidates.first(where: { !$0.stream.isFLAC })?.stream
++                else { return bail() }
++                url = stream.url
++                remoteURL = stream.url
++                servedQuality = stream.quality
++                borrowedPlatform = stream.scriptName
++                customSourcePlatform = stream.sourcePlatform
++                directStream = stream
++            }
++        }
++
++        guard let url, stillValid() else { return bail() }
++        let asset = AVURLAsset(url: url)
++        let assetTrack = await loadAudioTrack(from: asset, timeout: 2)
++        guard stillValid() else { return bail() }
++        let item = AVPlayerItem(asset: asset)
++        #if os(iOS)
++        var detachedTap: AudioSpectrum.DetachedTap?
++        if let assetTrack,
++           let detached = AudioSpectrum.shared.makeDetachedAudioMix(for: assetTrack) {
++            item.audioMix = detached.mix
++            detachedTap = detached.tap
++        }
++        #endif
++        return PreloadedNext(
++            forTrackID: current.id, track: next, fromPlayNext: fromPlayNext,
++            queueIndex: queueIndex, expectedCurrentIndex: expectedCurrentIndex,
++            item: item, servedQuality: servedQuality,
++            playingOffline: playingOffline, borrowedPlatform: borrowedPlatform,
++            customSourcePlatform: customSourcePlatform,
++            durationSeconds: durationSeconds, remoteURL: remoteURL,
++            cacheLease: cacheLease, offlineLease: offlineLease,
++            #if os(iOS)
++            detachedTap: detachedTap,
++            #endif
++            directCustomStream: directStream,
++            cachedStreamToSave: cachedStreamToSave)
++    }
++
++    private func releasePreloadLeases(_ pre: PreloadedNext) {
++        if let lease = pre.cacheLease { releaseAudioCacheLease(lease) }
++        if let lease = pre.offlineLease {
++            Task { try? await OfflineStore.shared.release(lease) }
++        }
++    }
++
++    /// 收掉预装载（未提升时）：取消任务、释放租约、清第二播放器。
++    private func clearPreload(markFailed: Bool) {
++        preloadGeneration += 1
++        preloadTask?.cancel()
++        preloadTask = nil
++        if let pre = preloadedNext {
++            releasePreloadLeases(pre)
++            preloadedNext = nil
++        }
++        nextPlayer.pause()
++        nextPlayer.replaceCurrentItem(with: nil)
++        if markFailed {
++            preloadFailedForTrackID = currentTrack?.id
++        }
++    }
++
++    /// 淡出中的旧播放器收尾：停播、清 item、释放它名下的租约。
++    private func stopFadingOut() {
++        if let old = fadingEndObserver {
++            NotificationCenter.default.removeObserver(old)
++            fadingEndObserver = nil
++        }
++        fadingOutPlayer?.pause()
++        fadingOutPlayer?.replaceCurrentItem(with: nil)
++        fadingOutPlayer = nil
++        fadingResourceLoader?.cancel()
++        fadingResourceLoader = nil
++        if let lease = fadingCacheLease {
++            fadingCacheLease = nil
++            releaseAudioCacheLease(lease)
++        }
++        if let lease = fadingOfflineLease {
++            fadingOfflineLease = nil
++            Task { try? await OfflineStore.shared.release(lease) }
++        }
++    }
++
++    /// 过渡点：第二播放器 play 淡入、当前播放器淡出，真正重叠。
++    /// 淡化开始即提升新歌（交换 engine、切换全部状态），旧播放器
++    /// 只负责淡出，结束/取消时收掉。
++    private func beginDualCrossfade(_ pre: PreloadedNext) {
++        guard isPlaying, !isSwitchingTrack, flacPlayer == nil,
++              currentTrack?.id == pre.forTrackID,
++              preloadQueueStillMatches(pre) else {
++            clearPreload(markFailed: true)
++            return
++        }
++        preloadedNext = nil
++        preloadTask?.cancel()
++        preloadTask = nil
++        crossfadeFading = true
++        crossfadeGeneration += 1
++        let generation = crossfadeGeneration
++        let track = pre.track
++
++        // 旧歌收听记录在状态切换前结算。
++        scrobbleIfNeeded(completed: false)
++
++        // 旧播放器转入淡出名下，租约等淡出结束才释放，避免淡出中
++        // 缓存/离线文件被抽走。
++        let oldEngine = engine
++        fadingOutPlayer = oldEngine
++        fadingResourceLoader = audioResourceLoader
++        audioResourceLoader = nil
++        fadingCacheLease = audioCacheLease
++        audioCacheLease = pre.cacheLease
++        fadingOfflineLease = offlinePlaybackLease
++        offlinePlaybackLease = pre.offlineLease
++        if let old = endObserver {
++            NotificationCenter.default.removeObserver(old)
++            endObserver = nil
++        }
++        if let oldItem = oldEngine.currentItem {
++            fadingEndObserver = NotificationCenter.default.addObserver(
++                forName: AVPlayerItem.didPlayToEndTimeNotification,
++                object: oldItem, queue: .main
++            ) { [weak self] _ in
++                Task { @MainActor in self?.stopFadingOut() }
++            }
++        }
++
++        // 提升：交换引用并重绑观察者，进度/歌词从此跟新歌。
++        engine = nextPlayer
++        nextPlayer = oldEngine
++        bindEngineObservers(previous: oldEngine)
++
++        // 队列推进与状态切换（镜像 startPlaying 的记账，省掉解析装载）。
++        if pre.fromPlayNext {
++            if playNextList.first?.id == track.id {
++                playNextList.removeFirst()
++            }
++        } else {
++            currentIndex = pre.queueIndex
++        }
++        currentWasAdvanced = true
++        cachedStreamInUse = false
++        if let pending = pendingCachedStream, pending.trackID != track.id {
++            pendingCachedStream = nil
++        }
++        customPlaybackFile = nil
++        directCustomStream = pre.directCustomStream
++        currentTrack = track
++        QQMusicAuth.shared.recordPlay(track: track)
++        playbackAccountID = AccountStore.shared.profile?.userId
++        progress = 0
++        duration = pre.durationSeconds > 0 ? pre.durationSeconds : track.duration
++        servedQuality = pre.servedQuality
++        playingOffline = pre.playingOffline
++        borrowedPlatform = pre.borrowedPlatform
++        customSourcePlatform = pre.customSourcePlatform
++        isTrial = false
++        lyrics = nil
++        scrobbled = false
++        startScrobbled = false
++        isPlaying = true
++        isSwitchingTrack = false
++        lyricsCursor.activeIndex = nil
++        if let remoteURL = pre.remoteURL {
++            playbackStream = PlaybackStream(
++                trackID: track.id, url: remoteURL, quality: pre.servedQuality,
++                platform: track.platformSong?.source.platform)
++        }
++        if let cachedStreamToSave = pre.cachedStreamToSave {
++            Self.saveCachedStream(cachedStreamToSave)
++        }
++        resolveGeneration += 1
++        let resolveGen = resolveGeneration
++        itemStatusObservation?.invalidate()
++        let preRemoteURL = pre.remoteURL
++        itemStatusObservation = pre.item.observe(\.status, options: [.new]) { [weak self] item, _ in
++            switch item.status {
++            case .readyToPlay:
++                Task { @MainActor in self?.itemBecameReady(generation: resolveGen) }
++            case .failed:
++                let error = item.error
++                Task { @MainActor in
++                    self?.handleItemFailure(track: track, generation: resolveGen,
++                                            remoteURL: preRemoteURL,
++                                            durationMS: nil, error: error)
++                }
++            default:
++                break
++            }
++        }
++        endObserver = NotificationCenter.default.addObserver(
++            forName: AVPlayerItem.didPlayToEndTimeNotification,
++            object: pre.item, queue: .main
++        ) { [weak self] _ in
++            Task { @MainActor in self?.handleItemEnded() }
++        }
++        #if os(iOS)
++        if let detachedTap = pre.detachedTap {
++            AudioSpectrum.shared.adoptDetachedTap(detachedTap)
++        } else {
++            AudioSpectrum.shared.markUntappable()
++        }
++        #endif
++        NowPlayingManager.shared.updateMetadata(for: track, duration: duration)
++        NowPlayingManager.shared.updateElapsed(0, rate: 1)
++        persistState()
++        Task { await loadLyrics(for: track, generation: resolveGen) }
++
++        // 真正重叠淡化：新歌已缓冲就绪，play 立刻出声。
++        engine.volume = 0
++        engine.play()
++        scrobbleStartIfNeeded()
++        maybeSkipQuietIntro(generation: generation)
++        let fade = crossfadeDuration
++        let equalPower = crossfadeEqualPower
++        fadeTask?.cancel()
++        crossfadeFadeTask?.cancel()
++        let fadeStart = ContinuousClock.now
++        crossfadeFadeTask = Task { [weak self] in
++            while !Task.isCancelled {
++                try? await Task.sleep(nanoseconds: 16_000_000)
++                guard !Task.isCancelled else { return }
++                let elapsed = fadeStart.duration(to: ContinuousClock.now)
++                let elapsedSeconds = Double(elapsed.components.seconds)
++                    + Double(elapsed.components.attoseconds) / 1e18
++                let x = Float(min(1, max(0, elapsedSeconds / fade)))
++                let inGain = equalPower ? sin(x * Float.pi / 2) : x
++                let outGain = equalPower ? cos(x * Float.pi / 2) : (1 - x)
++                let alive = await MainActor.run { () -> Bool in
++                    guard let self, self.crossfadeGeneration == generation else { return false }
++                    self.engine.volume = self.volume * inGain
++                    self.fadingOutPlayer?.volume = self.volume * outGain
++                    return true
++                }
++                if !alive { return }
++                if x >= 1 { break }
++            }
++            guard !Task.isCancelled else { return }
++            await MainActor.run {
++                guard let self, self.crossfadeGeneration == generation else { return }
++                self.crossfadeFading = false
++                self.stopFadingOut()
++                self.engine.volume = self.volume
++            }
++        }
++    }
++
 +    private var crossfadeEnabled: Bool {
 +        UserDefaults.standard.object(forKey: "automixCrossfadeEnabled") as? Bool ?? true
 +    }
@@ -86,7 +653,7 @@ index 1239b76..3e5d83e 100644
 +              isPlaying, !isSwitchingTrack,
 +              !isFMMode, !isTrial, repeatMode != .one,
 +              sleepTimer.state == .inactive, !usesOfflineQueue,
-+              duration > 45, remaining > 0.5, remaining <= crossfadeDuration + 2.0,
++              duration > 45, remaining > 0.5,
 +              let current = currentTrack, current.id != crossfadeFailedTrackID else { return }
 +        // 下一首与当前是同一首（单曲队列循环等）不淡化：尾巴与新歌会读写
 +        // 同一份缓存文件，没必要冒这个险。
@@ -94,6 +661,13 @@ index 1239b76..3e5d83e 100644
 +            ?? (currentIndex + 1 < activeQueue.count ? activeQueue[currentIndex + 1] : nil)
 +            ?? (repeatMode == .all ? activeQueue.first : nil)
 +        guard let nextTrack, nextTrack.id != current.id else { return }
++
++        // 双播放器预装载优先；不接管时回退下面的尾巴路径。
++        if flacPlayer == nil,
++           handleDualPreload(remaining: remaining, current: current, next: nextTrack) {
++            return
++        }
++        guard remaining <= crossfadeDuration + 2.0 else { return }
 +
 +        if let flac = flacPlayer {
 +            // FLAC 尾巴就是正在播的引擎本身，接力零延迟，不用提前准备，
@@ -474,6 +1048,12 @@ index 1239b76..3e5d83e 100644
 +        crossfadeReadyTask = nil
 +        crossfadeOverlapTask?.cancel()
 +        crossfadeOverlapTask = nil
++        // 双播放器：收掉未提升的预装载与淡出中的旧播放器。提升后
++        // engine 已是新歌，暂停/切歌/拖动作用在新歌上，旧歌只停淡出。
++        if preloadedNext != nil || preloadTask != nil {
++            clearPreload(markFailed: false)
++        }
++        stopFadingOut()
 +        stopCrossfadeTail()
 +        applyOutputVolume(volume)
 +    }
@@ -549,7 +1129,41 @@ index 1239b76..3e5d83e 100644
      private var pendingAudioResourceLoader: CachingAudioResourceLoader?
      private var audioCacheLease: UUID?
      private var statusObservation: NSKeyValueObservation?
-@@ -393,10 +925,13 @@ final class PlayerService: ObservableObject {
+@@ -373,6 +1467,33 @@ final class PlayerService: ObservableObject {
+         }
+         #endif
+ 
++        bindEngineObservers(previous: nil)
++
++        NowPlayingManager.shared.attach(to: self)
++
++
++        offlineActivatedScope = AccountStore.shared.offlineScope
++        networkObservation = DownloadManager.shared.$network.removeDuplicates().sink { [weak self] network in
++            self?.networkState = network
++        }
++        observePrefetchInputs()
++        // The cache keeps its default limit until something writes to it, and
++        // trims to that on every release; a cache-only session must not lose
++        // songs on the way.
++        if SettingsManager.shared.enableAudioCache {
++            Task { try? await AudioCache.shared.enforce(maximumSizeMB: await SettingsManager.shared.effectiveAudioCacheSizeMB()) }
++        }
++        restoreState()
++    }
++
++    /// 把周期时间观察者与缓冲状态观察绑到当前 `engine`。init 时绑一次；
++    /// 双播放器交叉淡化交换 engine 引用后重新绑到新播放器，旧播放器
++    /// 上的观察者摘掉，进度/歌词/剩余时间从此跟新歌走。
++    private func bindEngineObservers(previous: AVPlayer?) {
++        if let timeObserver, let previous {
++            previous.removeTimeObserver(timeObserver)
++        }
++        statusObservation?.invalidate()
+         timeObserver = engine.addPeriodicTimeObserver(
+             forInterval: CMTime(seconds: 0.2, preferredTimescale: 600), queue: .main
+         ) { [weak self] time in
+@@ -393,10 +1514,13 @@ final class PlayerService: ObservableObject {
                      self.progress = seconds
                      NowPlayingManager.shared.updateElapsed(seconds, rate: self.isPlaying ? 1 : 0)
                  }
@@ -565,7 +1179,30 @@ index 1239b76..3e5d83e 100644
                  }
                  if self.isPlaying, self.lastPlaybackCheckpoint.duration(to: .now) >= .seconds(20) {
                      self.persistState()
-@@ -438,6 +973,7 @@ final class PlayerService: ObservableObject {
+@@ -409,22 +1533,6 @@ final class PlayerService: ObservableObject {
+                 self?.isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+             }
+         }
+-
+-        NowPlayingManager.shared.attach(to: self)
+-
+-
+-        offlineActivatedScope = AccountStore.shared.offlineScope
+-        networkObservation = DownloadManager.shared.$network.removeDuplicates().sink { [weak self] network in
+-            self?.networkState = network
+-        }
+-        observePrefetchInputs()
+-        // The cache keeps its default limit until something writes to it, and
+-        // trims to that on every release; a cache-only session must not lose
+-        // songs on the way.
+-        if SettingsManager.shared.enableAudioCache {
+-            Task { try? await AudioCache.shared.enforce(maximumSizeMB: await SettingsManager.shared.effectiveAudioCacheSizeMB()) }
+-        }
+-        restoreState()
+     }
+ 
+     /// Set while the user drags the seek bar so the time observer doesn't fight the thumb.
+@@ -438,6 +1546,7 @@ final class PlayerService: ObservableObject {
                let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
          switch type {
          case .began:
@@ -573,7 +1210,7 @@ index 1239b76..3e5d83e 100644
              wasPlayingBeforeInterruption = isPlaying
              if isPlaying {
                  // The system already silenced us; sync our state and UI.
-@@ -550,6 +1086,7 @@ final class PlayerService: ObservableObject {
+@@ -550,6 +1659,7 @@ final class PlayerService: ObservableObject {
  
      func pause() {
          beginPlaybackIntent()
@@ -581,7 +1218,7 @@ index 1239b76..3e5d83e 100644
          fmRequestID = nil
          engine.pause()
          flacPlayer?.pause()
-@@ -596,6 +1133,7 @@ final class PlayerService: ObservableObject {
+@@ -596,6 +1706,7 @@ final class PlayerService: ObservableObject {
      }
  
      func seek(to seconds: TimeInterval, completion: (@MainActor () -> Void)? = nil) {
@@ -589,7 +1226,7 @@ index 1239b76..3e5d83e 100644
          if let flacPlayer {
              flacPlayer.seek(to: seconds)
              progress = seconds
-@@ -1073,6 +1611,13 @@ final class PlayerService: ObservableObject {
+@@ -1073,6 +2184,13 @@ final class PlayerService: ObservableObject {
  
      private func startPlaying(_ track: Track,
                                localLease: OfflinePlaybackLease? = nil, resumeAt: TimeInterval = 0, quality: AudioQuality? = nil) {
@@ -603,7 +1240,7 @@ index 1239b76..3e5d83e 100644
          ExtraPlatformRouter.shared.restore(track)
          cachedStreamInUse = false
          // 只保留属于这一首的缓存地址（续播时由 autoResumeOnLaunchIfNeeded 预先放进来）。
-@@ -1543,6 +2088,7 @@ final class PlayerService: ObservableObject {
+@@ -1543,6 +2661,7 @@ final class PlayerService: ObservableObject {
          if isPlaying {
              engine.play()
              scrobbleStartIfNeeded()
@@ -611,7 +1248,7 @@ index 1239b76..3e5d83e 100644
          } else {
              endBackgroundTransitionTask()
          }
-@@ -2068,7 +2614,10 @@ final class PlayerService: ObservableObject {
+@@ -2068,7 +3187,10 @@ final class PlayerService: ObservableObject {
                  guard seconds.isFinite else { return }
                  if self.isPlaying, self.duration > 3 {
                      let remaining = self.duration - seconds
@@ -623,6 +1260,43 @@ index 1239b76..3e5d83e 100644
                  }
                  self.updateLyricsCursor(at: seconds)
                  if abs(seconds - self.progress) > 0.45 {
+diff --git a/Sources/Kumone/Core/Player/AudioSpectrum.swift b/Sources/Kumone/Core/Player/AudioSpectrum.swift
+index f25945c..6dcbe09 100644
+--- a/Sources/Kumone/Core/Player/AudioSpectrum.swift
++++ b/Sources/Kumone/Core/Player/AudioSpectrum.swift
+@@ -113,6 +113,32 @@ final class AudioSpectrum: ObservableObject {
+         tapState = .tapped
+         return mix
+     }
++
++    /// 双播放器交叉淡化专用：给预装载的下一首一个独立 store 的 tap。
++    /// 两路 tap 不能共用同一个 store（两个渲染线程并发写 ring/levels/EQ
++    /// 状态会互相踩）；独立 store 各自处理，EQ 参数是全局发布的，两边
++    /// 听感一致。淡化开始、下一首提升为当前时 `adoptDetachedTap` 把它
++    /// 换成当前 store，频谱无缝跟过去。预装载期间不碰当前 store，
++    /// 正在播的这首频谱不受影响。
++    final class DetachedTap {
++        fileprivate let store = SpectrumStore()
++        fileprivate init() {}
++    }
++
++    func makeDetachedAudioMix(for track: AVAssetTrack) -> (mix: AVAudioMix, tap: DetachedTap)? {
++        let detached = DetachedTap()
++        guard let tap = detached.store.makeTap() else { return nil }
++        let params = AVMutableAudioMixInputParameters(track: track)
++        params.audioTapProcessor = tap
++        let mix = AVMutableAudioMix()
++        mix.inputParameters = [params]
++        return (mix, detached)
++    }
++
++    func adoptDetachedTap(_ detached: DetachedTap) {
++        store = detached.store
++        tapState = .tapped
++    }
+     #endif
+ 
+     /// Call as soon as a track is chosen — before its URL is resolved — so the
 diff --git a/Sources/Kumone/Features/Detail/AlbumDetailView.swift b/Sources/Kumone/Features/Detail/AlbumDetailView.swift
 index 820a633..629e1de 100644
 --- a/Sources/Kumone/Features/Detail/AlbumDetailView.swift
