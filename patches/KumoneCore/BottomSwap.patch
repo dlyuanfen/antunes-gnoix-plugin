@@ -1,5 +1,5 @@
 diff --git a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
-index 1239b76..41e0443 100644
+index 1239b76..d84d47d 100644
 --- a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
 +++ b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
 @@ -248,7 +248,12 @@ final class PlayerService: ObservableObject {
@@ -15,7 +15,7 @@ index 1239b76..41e0443 100644
          fadeTask?.cancel()
          let target = volume
          guard target > 0 else { return }
-@@ -271,6 +276,472 @@ final class PlayerService: ObservableObject {
+@@ -271,6 +276,487 @@ final class PlayerService: ObservableObject {
          let factor = Float(max(0, remaining / 0.3))
          applyOutputVolume(volume * factor)
      }
@@ -108,9 +108,16 @@ index 1239b76..41e0443 100644
 +            return
 +        }
 +
-+        guard let item = engine.currentItem else { return }
++        guard let item = engine.currentItem, item.status == .readyToPlay else { return }
 +        let position = engine.currentTime()
 +        guard position.isValid, position.seconds.isFinite, position.seconds > 0 else { return }
++        // 1.2.6（过渡闪退，插件/IPA 均实测）：接力点必须落在 item 真实时长之内且尾巴
++        // 至少还剩 0.8 秒。元数据时长与实际流时长不一致（借源/转码）或
++        // tick 迟到时，旧版会 seek 到结尾之外甚至已结束的位置再 preroll，
++        // 直接闪退；不满足就放弃淡化，引擎原样播完。
++        let itemDuration = item.duration.seconds
++        guard remaining >= 2.4,
++              !itemDuration.isFinite || position.seconds + 2.4 < itemDuration else { return }
 +        // 尾巴新建干净 item：不搬旧 item，它的 tap/观察者留在引擎侧随旧
 +        // item 一起释放。
 +        //
@@ -121,8 +128,19 @@ index 1239b76..41e0443 100644
 +        // 新版提前 2 秒准备：尾巴 seek 到 1.6 秒后的接力点并 preroll 预热
 +        // 缓冲，引擎播到接力点那一刻才摘引擎、尾巴出声，位置严丝合缝。
 +        // 准备没赶上接力点就放弃淡化，引擎原样播完，失败无损。
++        //
++        // 1.2.6：尾巴必须用独立 AVURLAsset，绝不与引擎 item 共用同一个
++        // asset 实例。1.2.5 共用 asset 时，尾巴的 seek/preroll 与引擎的
++        // 播放共用同一套资源加载状态，接力时两个播放器还重叠双播同一
++        // asset 150ms；插件版与 IPA 版均实测过渡点闪退。独立 asset 后
++        // 两边加载/渲染完全隔离。
++        // 非 http/https/file 的 asset（自定义 scheme 资源加载器）无法
++        // 独立重建，直接放弃淡化，不冒这个险。
++        guard let urlAsset = item.asset as? AVURLAsset,
++              let scheme = urlAsset.url.scheme?.lowercased(),
++              scheme == "http" || scheme == "https" || scheme == "file" else { return }
 +        let handoff = CMTime(seconds: position.seconds + 1.6, preferredTimescale: 600)
-+        let tailItem = AVPlayerItem(asset: item.asset)
++        let tailItem = AVPlayerItem(asset: AVURLAsset(url: urlAsset.url))
 +        tailItem.audioMix = nil
 +        let tailItemID = ObjectIdentifier(tailItem)
 +        crossfadePreparing = true
@@ -141,11 +159,13 @@ index 1239b76..41e0443 100644
 +                return
 +            }
 +            // seek 到位后预热缓冲：接力时 play() 立刻出声，不等缓冲。
-+            self?.tailPlayer.preroll(atRate: 1) { _ in
++            // 1.2.6：preroll 失败（finished=false）就放弃淡化，旧版忽略
++            // 结果照样接力，未就绪的尾巴 play() 与引擎摘除撞在一起。
++            self?.tailPlayer.preroll(atRate: 1) { prerolled in
 +                Task { @MainActor in
 +                    self?.finishCrossfadePreparation(generation: generation,
 +                                                     tailItemID: tailItemID,
-+                                                     seekFinished: true)
++                                                     seekFinished: prerolled)
 +                }
 +            }
 +        }
@@ -199,6 +219,7 @@ index 1239b76..41e0443 100644
 +        crossfadePreparing = false
 +        guard seekFinished, isPlaying, !isSwitchingTrack,
 +              engine.currentItem != nil,
++              tailPlayer.currentItem?.status == .readyToPlay,
 +              tailPlayer.currentItem.map { ObjectIdentifier($0) } == tailItemID else {
 +            crossfadeFailedTrackID = currentTrack?.id
 +            cancelCrossfade()
@@ -213,6 +234,7 @@ index 1239b76..41e0443 100644
 +        guard crossfadeGeneration == generation, crossfadeTailReady,
 +              isPlaying, !isSwitchingTrack,
 +              engine.currentItem != nil,
++              tailPlayer.currentItem?.status == .readyToPlay,
 +              tailPlayer.currentItem.map { ObjectIdentifier($0) } == tailItemID else {
 +            if crossfadeGeneration == generation {
 +                crossfadeFailedTrackID = currentTrack?.id
@@ -222,24 +244,17 @@ index 1239b76..41e0443 100644
 +        }
 +        crossfadeTailReady = false
 +        stashTailLeases()
-+        // 尾巴先出声、引擎延迟 150ms 再摘：1.2.4 是先停引擎再 tail.play()，
-+        // 尾巴没预热还要等缓冲，切歌瞬间断流 40–60ms 近乎静音，就是用户
-+        // 听到的卡顿。重叠的 150ms 两边是同一内容同一位置，不会断档；
-+        // 摘除时核对 item 身份，新歌已装载进来就绝不误摘。
-+        let oldItem = engine.currentItem
++        // 1.2.6：取消 1.2.5 的 150ms 双播重叠。尾巴已 seek 到接力点并
++        // preroll 成功（finishCrossfadePreparation 已核对 readyToPlay），
++        // play() 立刻出声；同一 runloop 内同步摘引擎，不再让两个播放器
++        // 同时渲染同一首歌——实测闪退就发生在这一重叠窗口。摘除在
++        // advance 之前同步完成，也不存在延迟任务误摘新歌 item 的竞态。
++        // 新歌随后静音装载、淡化抬起。
 +        tailPlayer.volume = volume
 +        tailPlayer.play()
-+        Task { [weak self] in
-+            try? await Task.sleep(nanoseconds: 150_000_000)
-+            await MainActor.run {
-+                guard let self, self.engine.currentItem === oldItem else { return }
-+                // 重叠期引擎保持原音量兜底尾巴起播延迟，此刻才压 0 摘除；
-+                // 新歌随后静音装载、淡化抬起（arm 里不再提前压 0）。
-+                self.applyOutputVolume(0)
-+                self.engine.pause()
-+                self.engine.replaceCurrentItem(with: nil)
-+            }
-+        }
++        applyOutputVolume(0)
++        engine.pause()
++        engine.replaceCurrentItem(with: nil)
 +        observeTailEnd()
 +        armCrossfadeAndAdvance(zeroEngineVolume: false)
 +    }
@@ -488,7 +503,7 @@ index 1239b76..41e0443 100644
      private var pendingAudioResourceLoader: CachingAudioResourceLoader?
      private var audioCacheLease: UUID?
      private var statusObservation: NSKeyValueObservation?
-@@ -393,10 +864,13 @@ final class PlayerService: ObservableObject {
+@@ -393,10 +879,13 @@ final class PlayerService: ObservableObject {
                      self.progress = seconds
                      NowPlayingManager.shared.updateElapsed(seconds, rate: self.isPlaying ? 1 : 0)
                  }
@@ -504,7 +519,7 @@ index 1239b76..41e0443 100644
                  }
                  if self.isPlaying, self.lastPlaybackCheckpoint.duration(to: .now) >= .seconds(20) {
                      self.persistState()
-@@ -438,6 +912,7 @@ final class PlayerService: ObservableObject {
+@@ -438,6 +927,7 @@ final class PlayerService: ObservableObject {
                let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
          switch type {
          case .began:
@@ -512,7 +527,7 @@ index 1239b76..41e0443 100644
              wasPlayingBeforeInterruption = isPlaying
              if isPlaying {
                  // The system already silenced us; sync our state and UI.
-@@ -550,6 +1025,7 @@ final class PlayerService: ObservableObject {
+@@ -550,6 +1040,7 @@ final class PlayerService: ObservableObject {
  
      func pause() {
          beginPlaybackIntent()
@@ -520,7 +535,7 @@ index 1239b76..41e0443 100644
          fmRequestID = nil
          engine.pause()
          flacPlayer?.pause()
-@@ -596,6 +1072,7 @@ final class PlayerService: ObservableObject {
+@@ -596,6 +1087,7 @@ final class PlayerService: ObservableObject {
      }
  
      func seek(to seconds: TimeInterval, completion: (@MainActor () -> Void)? = nil) {
@@ -528,7 +543,7 @@ index 1239b76..41e0443 100644
          if let flacPlayer {
              flacPlayer.seek(to: seconds)
              progress = seconds
-@@ -1073,6 +1550,13 @@ final class PlayerService: ObservableObject {
+@@ -1073,6 +1565,13 @@ final class PlayerService: ObservableObject {
  
      private func startPlaying(_ track: Track,
                                localLease: OfflinePlaybackLease? = nil, resumeAt: TimeInterval = 0, quality: AudioQuality? = nil) {
@@ -542,7 +557,7 @@ index 1239b76..41e0443 100644
          ExtraPlatformRouter.shared.restore(track)
          cachedStreamInUse = false
          // 只保留属于这一首的缓存地址（续播时由 autoResumeOnLaunchIfNeeded 预先放进来）。
-@@ -1543,6 +2027,7 @@ final class PlayerService: ObservableObject {
+@@ -1543,6 +2042,7 @@ final class PlayerService: ObservableObject {
          if isPlaying {
              engine.play()
              scrobbleStartIfNeeded()
@@ -550,7 +565,7 @@ index 1239b76..41e0443 100644
          } else {
              endBackgroundTransitionTask()
          }
-@@ -2068,7 +2553,10 @@ final class PlayerService: ObservableObject {
+@@ -2068,7 +2568,10 @@ final class PlayerService: ObservableObject {
                  guard seconds.isFinite else { return }
                  if self.isPlaying, self.duration > 3 {
                      let remaining = self.duration - seconds

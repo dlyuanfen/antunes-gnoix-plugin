@@ -18,7 +18,7 @@ need = {"id": "antunes", "name": "imusic", "apiVersion": 1,
         "binaryPath": "AntunesPlugin.framework/AntunesPlugin"}
 for k, v in need.items():
     assert m.get(k) == v, f"manifest {k}: expected {v!r}, got {m.get(k)!r}"
-assert m.get("version") == "1.2.5", f"manifest version: expected 1.2.5, got {m.get('version')!r}"
+assert m.get("version") == "1.2.6", f"manifest version: expected 1.2.6, got {m.get('version')!r}"
 assert m.get("updateURL") == "https://api.github.com/repos/dlyuanfen/antunes-gnoix-plugin/releases/latest", \
     f"manifest updateURL mismatch: {m.get('updateURL')!r}"
 print("manifest.json OK:", m["id"], m["version"])
