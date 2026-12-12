@@ -18,7 +18,7 @@ index f5a1a9a..1b0b60d 100644
                          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                          .padding(.trailing, 16)
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
-index 234d3d2..c567974 100644
+index 234d3d2..6a171e4 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
 @@ -413,20 +413,50 @@ public struct IOSMainWindow: View {
@@ -78,7 +78,7 @@ index 234d3d2..c567974 100644
                      : Theme.Layout.scrollBreathingMargin)
  
              ZStack {
-@@ -457,47 +487,54 @@ public struct IOSMainWindow: View {
+@@ -457,47 +487,61 @@ public struct IOSMainWindow: View {
              .overlay(alignment: .bottom) {
                  Group {
                  if !isReadingConversation {
@@ -139,6 +139,13 @@ index 234d3d2..c567974 100644
 +                        miniPlayerSlot(hasTrack: hasTrack, horizontal: horizontal,
 +                                       playerOnly: playerOnly, barHeight: barHeight,
 +                                       playerWidth: playerWidth)
++                    }
++                }
++                // 折叠布局下 chrome 占位内的空隙（歌词排与播放栏之间等）也吃
++                // 点击，别让点击漏到底下的内容上（同上游底栏整行背景的做法）。
++                .background {
++                    if foldedNav {
++                        Color.clear.contentShape(Rectangle()).onTapGesture {}
                      }
                  }
                  // 横屏时播放控制器就在底栏左边一格，让它和歌词/板块胶囊进同一个
@@ -166,7 +173,7 @@ index 234d3d2..c567974 100644
                  }
                  }
                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-@@ -509,7 +546,6 @@ public struct IOSMainWindow: View {
+@@ -509,7 +553,6 @@ public struct IOSMainWindow: View {
                  }
                  // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
                  .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -174,7 +181,7 @@ index 234d3d2..c567974 100644
              }
              // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
              // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
-@@ -518,6 +554,65 @@ public struct IOSMainWindow: View {
+@@ -518,6 +561,70 @@ public struct IOSMainWindow: View {
          .animation(AppAnimation.standard, value: player.hasCurrentTrack)
      }
  
@@ -227,20 +234,25 @@ index 234d3d2..c567974 100644
 +    }
 +
 +    // imusic 1.2.2：竖屏导航折叠后，歌词条在播放栏上面单独占一排，整行宽。
++    // 整块胶囊吃点击且点了没反应：LyricStripPill 内部 allowsHitTesting(false)，
++    // 上游底栏靠外层 contentShape + onTapGesture 防穿透，折叠布局漏了这层时
++    // 点击会穿到下面的歌单（点中第一首，播放跳回队列头）。
 +    @ViewBuilder
 +    private func lyricRowSlot(barHeight: CGFloat) -> some View {
 +        LyricStripPill(morphing: false)
 +            .frame(maxWidth: .infinity)
 +            .frame(height: barHeight)
 +            .clipShape(Capsule(style: .continuous))
++            .contentShape(Capsule(style: .continuous))
 +            .nativeGlassCapsule()
 +            .glassMorphID("lyric", in: barGlass)
++            .onTapGesture {}
 +    }
 +
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
      /// slots have complementary widths that add up to the row, so they animate
      /// against each other: one grows exactly as much as the other shrinks.
-@@ -1015,6 +1110,306 @@ private struct BottomBarSlot<Content: View>: View {
+@@ -1015,6 +1122,306 @@ private struct BottomBarSlot<Content: View>: View {
      }
  }
  
@@ -547,7 +559,7 @@ index 234d3d2..c567974 100644
  private enum NowPlayingTransitionID {
      static let surface = "now-playing-surface"
  }
-@@ -1582,160 +1977,6 @@ struct IOSLibraryView: View {
+@@ -1582,160 +1989,6 @@ struct IOSLibraryView: View {
          }
      }
  
@@ -708,7 +720,7 @@ index 234d3d2..c567974 100644
      @Environment(\.presentSettingsSheet) private var presentSettingsSheet
      @Environment(\.openSearch) private var openSearch
      @EnvironmentObject private var settings: SettingsManager
-@@ -1807,7 +2048,7 @@ struct IOSLibraryView: View {
+@@ -1807,7 +2060,7 @@ struct IOSLibraryView: View {
                      }
                      .accessibilityLabel("快速切换账号")
                      .popover(isPresented: $showQuickAccountPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
