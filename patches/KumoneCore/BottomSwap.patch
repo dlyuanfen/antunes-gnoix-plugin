@@ -1003,9 +1003,9 @@ index 234d3d2..85f439b 100644
 +                          namespace: barGlass,
 +                          sideInset: metrics.sideInset,
 +                          bottomPadding: metrics.bottomOffset,
-+                          onOpenSearch: { openSearch() }) { tab in
-+                popToRoot(tab)
-+            }
++                          onReselect: { tab in
++                              popToRoot(tab) },
++                          onOpenSearch: { openSearch() })
 +        }
 +    }
 +
