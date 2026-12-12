@@ -748,3 +748,384 @@ index 34f348d..6e8a65e 100644
                          currentTrackLocator
                              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                              .padding(.trailing, 16)
+diff --git a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
+index 1239b76..dc2170d 100644
+--- a/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
++++ b/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
+@@ -248,7 +248,12 @@ final class PlayerService: ObservableObject {
+     }
+ 
+     /// 新歌起播：从 0 淡到用户音量，避免「砰」地一声直接满音量。
++    /// 交叉淡化已武装时，这里就是新歌真正出声的时刻：改走双播放器重叠淡化。
+     private func fadeIn(duration: TimeInterval = 0.32) {
++        if crossfadeArmed {
++            beginCrossfadeFade()
++            return
++        }
+         fadeTask?.cancel()
+         let target = volume
+         guard target > 0 else { return }
+@@ -271,6 +276,233 @@ final class PlayerService: ObservableObject {
+         let factor = Float(max(0, remaining / 0.3))
+         applyOutputVolume(volume * factor)
+     }
++
++    // MARK: - AutoMix 交叉淡化（简化版）
++
++    /// 设计：不预解析下一首（取链路径太复杂，自定义音源/官方/缓存各走各的），
++    /// 而是剩余时间 = 过渡长度时提前走正常自动切歌流程，同时把正在播的
++    /// 上一首整件移交给尾巴播放器继续出声；新歌按原流程解析装载，真正出声
++    /// 时（各装载路径共同的 `fadeIn()`）开始重叠淡化：尾巴淡出、新歌淡入。
++    /// 解析慢就少重叠几秒，解析超过剩余时间则上一首自然播完、新歌正常淡入，
++    /// 任何失败都退回原切歌行为，不额外制造静音空窗。
++    /// FLAC 上一首同理：整只 `FLACFilePlayer` 移交尾巴并摘掉全部回调，
++    /// 不依赖 onReadyToPlay 的触发时机（旧状态机错乱的坑在这里不存在：
++    /// 淡化只由新歌装载完成这一确定事件启动，尾巴只是被动衰减音量）。
++    private let tailPlayer = AVPlayer()
++    private var tailFLACPlayer: FLACFilePlayer?
++    /// 已提前切歌、等新歌出声开始淡化。
++    private var crossfadeArmed = false
++    /// 本次 startPlaying 是交叉淡化的提前切歌，不要取消尾巴。
++    private var crossfadeAdvanceInFlight = false
++    private var crossfadeGeneration = 0
++    private var crossfadeFadeTask: Task<Void, Never>?
++    private var crossfadeWatchdogTask: Task<Void, Never>?
++
++    private var crossfadeEnabled: Bool {
++        UserDefaults.standard.object(forKey: "automixCrossfadeEnabled") as? Bool ?? true
++    }
++    private var crossfadeDuration: TimeInterval {
++        let value = UserDefaults.standard.double(forKey: "automixCrossfadeDuration")
++        return [3, 6, 10].contains(value) ? value : 6
++    }
++    private var crossfadeSkipQuietIntro: Bool {
++        UserDefaults.standard.object(forKey: "automixCrossfadeSkipQuietIntro") as? Bool ?? true
++    }
++    private var crossfadeEqualPower: Bool {
++        (UserDefaults.standard.string(forKey: "automixCrossfadeCurve") ?? "equalPower") != "linear"
++    }
++
++    /// 剩余时间进入过渡窗口时尝试武装交叉淡化。不满足条件就什么都不做，
++    /// 播完走原 handleItemEnded 自动切歌。
++    private func maybeBeginCrossfade(remaining: TimeInterval) {
++        guard crossfadeEnabled, !crossfadeArmed, isPlaying, !isSwitchingTrack,
++              !isFMMode, !isTrial, repeatMode != .one,
++              sleepTimer.state == .inactive, !usesOfflineQueue,
++              duration > 45, remaining > 0.5, remaining <= crossfadeDuration,
++              currentTrack != nil else { return }
++        let hasNext = !playNextList.isEmpty
++            || currentIndex + 1 < activeQueue.count
++            || (repeatMode == .all && !activeQueue.isEmpty)
++        guard hasNext else { return }
++
++        // 先把上一首整件移交尾巴播放器，再走正常切歌；顺序不能反，
++        // startPlaying 会摘 endObserver、停 FLAC，但动不到尾巴。
++        if let flac = flacPlayer {
++            flac.onEnded = nil
++            flac.onReadyToPlay = nil
++            flac.onError = nil
++            flac.onDuration = nil
++            tailFLACPlayer = flac
++            flacPlayer = nil
++            flacTimer?.cancel()
++            flacTimer = nil
++        } else if let item = engine.currentItem {
++            engine.replaceCurrentItem(with: nil)
++            tailPlayer.replaceCurrentItem(with: item)
++            tailPlayer.volume = volume
++            tailPlayer.play()
++        } else {
++            return
++        }
++
++        crossfadeArmed = true
++        crossfadeAdvanceInFlight = true
++        crossfadeGeneration += 1
++        let generation = crossfadeGeneration
++        // 看门狗：新歌迟迟不出声（解析挂住/装载路径没走到 fadeIn）时
++        // 强制收掉尾巴，绝不让两首歌长时间叠着响。
++        crossfadeWatchdogTask?.cancel()
++        let watchdogSeconds = crossfadeDuration + 15
++        crossfadeWatchdogTask = Task { [weak self] in
++            try? await Task.sleep(nanoseconds: UInt64(watchdogSeconds * 1_000_000_000))
++            guard !Task.isCancelled else { return }
++            await MainActor.run {
++                guard let self, self.crossfadeGeneration == generation else { return }
++                self.cancelCrossfade()
++            }
++        }
++        advanceToNext(userInitiated: false)
++        // advanceToNext 没真正切歌（队列状态刚变）就立刻回退，别留尾巴空响。
++        if crossfadeAdvanceInFlight {
++            crossfadeAdvanceInFlight = false
++            cancelCrossfade()
++        }
++    }
++
++    /// 新歌已出声：尾巴淡出、新歌淡入，重叠长度取尾巴实际剩余与设定值的较小者。
++    private func beginCrossfadeFade() {
++        crossfadeArmed = false
++        crossfadeWatchdogTask?.cancel()
++        crossfadeWatchdogTask = nil
++        let generation = crossfadeGeneration
++        var tailRemaining = crossfadeDuration
++        if let tail = tailFLACPlayer, tail.duration > 0 {
++            tailRemaining = max(0, tail.duration - tail.position)
++        } else if let item = tailPlayer.currentItem {
++            let total = item.duration.seconds
++            let played = tailPlayer.currentTime().seconds
++            if total.isFinite, played.isFinite {
++                tailRemaining = max(0, total - played)
++            }
++        }
++        let fade = min(crossfadeDuration, max(tailRemaining, 0.3))
++        fadeTask?.cancel()
++        crossfadeFadeTask?.cancel()
++        let equalPower = crossfadeEqualPower
++        let steps = max(1, Int(fade / 0.03))
++        applyOutputVolume(0)
++        maybeSkipQuietIntro(generation: generation)
++        crossfadeFadeTask = Task { [weak self] in
++            for step in 1...steps {
++                try? await Task.sleep(nanoseconds: 30_000_000)
++                guard !Task.isCancelled else { return }
++                let x = Float(step) / Float(steps)
++                let inGain = equalPower ? sin(x * Float.pi / 2) : x
++                let outGain = equalPower ? cos(x * Float.pi / 2) : (1 - x)
++                let alive = await MainActor.run { () -> Bool in
++                    guard let self, self.crossfadeGeneration == generation else { return false }
++                    self.applyOutputVolume(self.volume * inGain)
++                    self.tailPlayer.volume = self.volume * outGain
++                    self.tailFLACPlayer?.setVolume(self.volume * outGain)
++                    return true
++                }
++                if !alive { return }
++            }
++            await MainActor.run {
++                guard let self, self.crossfadeGeneration == generation else { return }
++                self.stopCrossfadeTail()
++                self.applyOutputVolume(self.volume)
++            }
++        }
++    }
++
++    private func stopCrossfadeTail() {
++        tailPlayer.pause()
++        tailPlayer.replaceCurrentItem(with: nil)
++        tailFLACPlayer?.stop()
++        tailFLACPlayer = nil
++    }
++
++    /// 取消交叉淡化并恢复正常音量：暂停、手动切歌、拖动、中断都走这里，
++    /// 保证任何情况下不会留下叠响或音量被压住。
++    private func cancelCrossfade() {
++        crossfadeGeneration += 1
++        crossfadeArmed = false
++        crossfadeAdvanceInFlight = false
++        crossfadeFadeTask?.cancel()
++        crossfadeFadeTask = nil
++        crossfadeWatchdogTask?.cancel()
++        crossfadeWatchdogTask = nil
++        stopCrossfadeTail()
++        applyOutputVolume(volume)
++    }
++
++    /// 跳过安静的开头：只对本地文件做真实静音扫描（流媒体没法在不抢
++    /// 带宽的前提下可靠检测，保守不跳）。扫描在后台跑，命中且新歌还在
++    /// 开头几秒内才 seek，淡入音量还低，听感上就是从有声音处淡入。
++    private func maybeSkipQuietIntro(generation: Int) {
++        guard crossfadeSkipQuietIntro,
++              let asset = engine.currentItem?.asset as? AVURLAsset,
++              asset.url.isFileURL else { return }
++        let trackID = currentTrack?.id
++        Task.detached(priority: .utility) {
++            guard let silence = await Self.leadingSilenceSeconds(of: asset),
++                  silence >= 0.8, silence <= 8 else { return }
++            await MainActor.run {
++                guard self.crossfadeGeneration == generation,
++                      self.currentTrack?.id == trackID,
++                      self.isPlaying, self.progress < silence else { return }
++                self.engine.seek(to: CMTime(seconds: silence, preferredTimescale: 600),
++                                 toleranceBefore: .zero, toleranceAfter: .zero)
++            }
++        }
++    }
++
++    /// 本地文件开头静音时长（秒）。任何一步失败都返回 nil（不跳）。
++    private nonisolated static func leadingSilenceSeconds(of asset: AVURLAsset) async -> TimeInterval? {
++        guard let track = try? await asset.loadTracks(withMediaType: .audio).first,
++              let reader = try? AVAssetReader(asset: asset) else { return nil }
++        let settings: [String: Any] = [
++            AVFormatIDKey: kAudioFormatLinearPCM,
++            AVSampleRateKey: 44_100,
++            AVNumberOfChannelsKey: 1,
++            AVLinearPCMBitDepthKey: 16,
++            AVLinearPCMIsFloatKey: false,
++            AVLinearPCMIsBigEndianKey: false,
++            AVLinearPCMIsNonInterleaved: false,
++        ]
++        let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
++        guard reader.canAdd(output) else { return nil }
++        reader.add(output)
++        reader.timeRange = CMTimeRange(start: .zero,
++                                       duration: CMTime(seconds: 10, preferredTimescale: 600))
++        guard reader.startReading() else { return nil }
++        defer { reader.cancelReading() }
++        let threshold: Int16 = 300
++        var sampleIndex = 0
++        while let buffer = output.copyNextSampleBuffer() {
++            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
++            let length = CMBlockBufferGetDataLength(block)
++            guard length >= 2 else { continue }
++            var bytes = [UInt8](repeating: 0, count: length)
++            let status = bytes.withUnsafeMutableBytes { raw in
++                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length,
++                                           destination: raw.baseAddress!)
++            }
++            guard status == kCMBlockBufferNoErr else { return nil }
++            var offset = 0
++            while offset + 1 < length {
++                let sample = Int16(bitPattern: UInt16(bytes[offset])
++                                   | (UInt16(bytes[offset + 1]) << 8))
++                if sample > threshold || sample < -threshold {
++                    return TimeInterval(sampleIndex) / 44_100
++                }
++                sampleIndex += 1
++                offset += 2
++            }
++        }
++        return nil
++    }
+     private var pendingAudioResourceLoader: CachingAudioResourceLoader?
+     private var audioCacheLease: UUID?
+     private var statusObservation: NSKeyValueObservation?
+@@ -393,10 +625,13 @@ final class PlayerService: ObservableObject {
+                     self.progress = seconds
+                     NowPlayingManager.shared.updateElapsed(seconds, rate: self.isPlaying ? 1 : 0)
+                 }
+-                // 末尾 3 秒预取下一首；最后 0.3 秒顺手做渐弱。
++                // 进入过渡窗口先尝试交叉淡化；不满足条件时最后 0.3 秒渐弱照旧。
+                 if self.isPlaying, self.duration > 3 {
+                     let remaining = self.duration - seconds
+-                    self.fadeOutIfNeeded(remaining: remaining)
++                    self.maybeBeginCrossfade(remaining: remaining)
++                    if !self.crossfadeArmed {
++                        self.fadeOutIfNeeded(remaining: remaining)
++                    }
+                 }
+                 if self.isPlaying, self.lastPlaybackCheckpoint.duration(to: .now) >= .seconds(20) {
+                     self.persistState()
+@@ -438,6 +673,7 @@ final class PlayerService: ObservableObject {
+               let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
+         switch type {
+         case .began:
++            cancelCrossfade()
+             wasPlayingBeforeInterruption = isPlaying
+             if isPlaying {
+                 // The system already silenced us; sync our state and UI.
+@@ -550,6 +786,7 @@ final class PlayerService: ObservableObject {
+ 
+     func pause() {
+         beginPlaybackIntent()
++        cancelCrossfade()
+         fmRequestID = nil
+         engine.pause()
+         flacPlayer?.pause()
+@@ -596,6 +833,7 @@ final class PlayerService: ObservableObject {
+     }
+ 
+     func seek(to seconds: TimeInterval, completion: (@MainActor () -> Void)? = nil) {
++        cancelCrossfade()
+         if let flacPlayer {
+             flacPlayer.seek(to: seconds)
+             progress = seconds
+@@ -1073,6 +1311,13 @@ final class PlayerService: ObservableObject {
+ 
+     private func startPlaying(_ track: Track,
+                               localLease: OfflinePlaybackLease? = nil, resumeAt: TimeInterval = 0, quality: AudioQuality? = nil) {
++        // 交叉淡化的提前切歌保留尾巴；其余任何起播（手动切歌/点歌/失败跳歌）
++        // 都先收掉尾巴并恢复音量，绝不叠响。
++        if crossfadeAdvanceInFlight {
++            crossfadeAdvanceInFlight = false
++        } else {
++            cancelCrossfade()
++        }
+         ExtraPlatformRouter.shared.restore(track)
+         cachedStreamInUse = false
+         // 只保留属于这一首的缓存地址（续播时由 autoResumeOnLaunchIfNeeded 预先放进来）。
+@@ -1543,6 +1788,7 @@ final class PlayerService: ObservableObject {
+         if isPlaying {
+             engine.play()
+             scrobbleStartIfNeeded()
++            fadeIn()
+         } else {
+             endBackgroundTransitionTask()
+         }
+@@ -2068,7 +2314,10 @@ final class PlayerService: ObservableObject {
+                 guard seconds.isFinite else { return }
+                 if self.isPlaying, self.duration > 3 {
+                     let remaining = self.duration - seconds
+-                    self.fadeOutIfNeeded(remaining: remaining)
++                    self.maybeBeginCrossfade(remaining: remaining)
++                    if !self.crossfadeArmed {
++                        self.fadeOutIfNeeded(remaining: remaining)
++                    }
+                 }
+                 self.updateLyricsCursor(at: seconds)
+                 if abs(seconds - self.progress) > 0.45 {
+diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
+index b15bfac..ce6868a 100644
+--- a/Sources/Kumone/Features/Pages/SettingsView.swift
++++ b/Sources/Kumone/Features/Pages/SettingsView.swift
+@@ -70,6 +70,10 @@ struct SettingsView: View {
+     #if os(iOS)
+     private var coverPreference = CollectionCoverPreference()
+     #endif
++    @AppStorage("automixCrossfadeEnabled") private var automixCrossfadeEnabled = true
++    @AppStorage("automixCrossfadeDuration") private var automixCrossfadeDuration = 6.0
++    @AppStorage("automixCrossfadeSkipQuietIntro") private var automixCrossfadeSkipQuietIntro = true
++    @AppStorage("automixCrossfadeCurve") private var automixCrossfadeCurve = "equalPower"
+     @AppStorage("tabBarShowsLabels") private var showsTabBarLabels = false
+     @AppStorage("librarySearchButton") private var librarySearchButton = true
+     @AppStorage("bottomBarLyrics") private var bottomBarLyrics = true
+@@ -709,6 +713,40 @@ struct SettingsView: View {
+             }
+             #endif
+             #if os(iOS)
++            Section {
++                Toggle(isOn: $automixCrossfadeEnabled) {
++                    VStack(alignment: .leading, spacing: 4) {
++                        Text("交叉淡化")
++                        Text("在歌曲之间平滑过渡，不再生硬切歌。")
++                            .font(.caption)
++                            .foregroundStyle(.secondary)
++                    }
++                }
++                if automixCrossfadeEnabled {
++                    Picker("过渡长度", selection: $automixCrossfadeDuration) {
++                        Text("3 秒").tag(3.0)
++                        Text("6 秒").tag(6.0)
++                        Text("10 秒").tag(10.0)
++                    }
++                    Toggle(isOn: $automixCrossfadeSkipQuietIntro) {
++                        VStack(alignment: .leading, spacing: 4) {
++                            Text("跳过安静的开头")
++                            Text("下一首从有声音的地方开始淡入。")
++                                .font(.caption)
++                                .foregroundStyle(.secondary)
++                        }
++                    }
++                    Picker("淡化曲线", selection: $automixCrossfadeCurve) {
++                        Text("等功率").tag("equalPower")
++                        Text("线性").tag("linear")
++                    }
++                }
++            } header: {
++                Text("AutoMix")
++            } footer: {
++                Text("单曲循环和睡眠定时不淡化，短歌自动跳过。")
++            }
++            .tint(Theme.accent)
+             // 与安卓一致：「冷启动板块」单独成组，紧跟在「播放与音效」之后。
+             Section("启动") {
+                 Picker("冷启动板块", selection: $startTab) {

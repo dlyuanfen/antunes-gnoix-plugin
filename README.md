@@ -1,11 +1,11 @@
 # imusic — Antunes 的 Gnoix 插件版
 
 把 Anyu1014/Antunes（聚合音乐客户端：网易云 / QQ / 酷狗 / 汽水 / 波点）
-做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.2.2**。
+做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.2.3**。
 
-## 1.2.2 是什么
+## 1.2.3 是什么
 
-基于 Antunes **3.6** 重新移植，功能与界面保持上游原样，只改两处：
+基于 Antunes **3.6** 重新移植，功能与界面保持上游原样，只改三处：
 
 1. **底部导航折叠**：迷你播放栏贴最底并向左收缩；竖屏导航折叠成与
    播放栏同一排等高齐平的小房子胶囊（相距约一毫米），点一下向上弹出
@@ -14,6 +14,11 @@
    仍在播放栏上面占一排）。
 2. **关于页**：作者 dlyuanfen、仓库指向本仓库、软件名 imusic、
    版本号读插件 framework 的 Info.plist。
+3. **AutoMix 交叉淡化（简化版）**：设置里新增 AutoMix 一组（交叉淡化
+   开关默认开、过渡长度 3/6/10 秒默认 6、跳过安静的开头、淡化曲线
+   等功率/线性）。剩余时间进入过渡窗口时提前切歌，上一首移交尾巴
+   播放器与新歌重叠淡化；手动切歌、单曲循环、睡眠定时、短歌
+   （≤45 秒）、离线时不淡化，失败自动退回正常切歌。
 
 旧 imusic 1.1.0 的小房子胶囊、剪贴板登录转移、路径优先、汽水连播等
 改动**没有**带过来。插件 id 不变，旧版登录数据原样继承。
@@ -24,7 +29,7 @@
 |---|---|
 | `KumonePaths.patch` | 存储重定向：`KumonePaths.overrideApplicationSupport` 注入宿主 dataDirectory（本身、不拼子目录，保旧数据落点）；存储统计只算插件目录；下载镜像加 `imusic/` 命名空间 |
 | `QishuiFix.patch` | 汽水防崩：`Bundle.module`（插件里求值即 fatalError）改 `Bundle(for:)` 从 framework 根目录找验证 JS 与模式图标 |
-| `BottomSwap.patch` | 底部互换+导航折叠：`IOSMainWindow` 两块抽成 slot 函数、竖屏播放栏贴底、导航折叠为与播放栏齐平的小房子胶囊、向上弹出竖排胶囊（`FoldedNavSlot`，含账号切换入口）、clearance 按实际占位减小；`bottomOffset` 改 Theme 的 bottomMargin（6）避开宿主底栏；横屏不再锚物理屏幕底；两个歌单详情页定位按钮 clearance 取整组 chrome |
+| `BottomSwap.patch` | 底部互换+导航折叠：`IOSMainWindow` 两块抽成 slot 函数、竖屏播放栏贴底、导航折叠为与播放栏齐平的小房子胶囊、向上弹出竖排胶囊（`FoldedNavSlot`，含账号切换入口）、clearance 按实际占位减小；`bottomOffset` 改 Theme 的 bottomMargin（6）避开宿主底栏；横屏不再锚物理屏幕底；两个歌单详情页定位按钮 clearance 取整组 chrome；并入 AutoMix 交叉淡化（`PlayerServiceIOS` 尾巴播放器重叠淡化 + `SettingsView` AutoMix 设置组，避免新增补丁改 workflow） |
 | `About.patch` | 关于页作者/仓库/名字/版本来源；去掉上游交流群行；图标换系统符号（上游 AboutIcon 不在 framework 里） |
 | `AntunesPluginBridge.swift` | 不是补丁：拷进 `Antunes/Sources/Kumone/`，在 KumoneCore 内部暴露存储注入/设置页/播放检查点/暂停 + 两个专辑详情构造器 |
 
