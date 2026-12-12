@@ -78,7 +78,7 @@ jobs:
         run: |
           cp antunes-gnoix-plugin/patches/KumoneCore/AntunesPluginBridge.swift \
              Antunes/Sources/Kumone/AntunesPluginBridge.swift
-         cd Antunes && git apply ../antunes-gnoix-plugin/patches/KumoneCore/KumonePaths.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/QishuiFix.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/BottomSwap.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/About.patch && git diff --stat
+           cd Antunes && git apply ../antunes-gnoix-plugin/patches/KumoneCore/KumonePaths.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/QishuiFix.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/BottomSwap.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/About.patch && git diff --stat
          
       - name: Install XcodeGen
         run: brew install xcodegen
