@@ -1161,7 +1161,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
          let content = VStack(spacing: 2) {
              if quickAccountItems.isEmpty {
                  Text("暂无已登录账号")
-@@ -1737,6 +1420,771 @@
+@@ -1737,6 +1420,773 @@
              content
          }
      }
@@ -1536,8 +1536,10 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +        }
 +    }
 +
++    // imusic 1.4.3：恢复旧版小按钮（小一号、灰色、占宽收窄），
++    // 歌名歌手区域变宽，不被控制按钮挤。
 +    private var content: some View {
-+        HStack(spacing: 4) {
++        HStack(spacing: 2) {
 +            summarySlot
 +                .accessibilityIdentifier("mini-player-now-playing")
 +
@@ -1546,9 +1548,9 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
 +                Button(action: player.isFMMode ? player.fmTrash : player.previous) {
 +                    Image(systemName: player.isFMMode ? "trash" : "backward.fill")
-+                        .font(.system(size: 19, weight: .heavy))
-+                        .foregroundStyle(.primary)
-+                        .frame(width: 44, height: 44)
++                        .font(.system(size: 16, weight: .semibold))
++                        .foregroundStyle(.secondary)
++                        .frame(width: 34, height: 44)
 +                        .contentShape(Rectangle())
 +                }
 +                .buttonStyle(.pressable)
@@ -1557,9 +1559,9 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +
 +            Button(action: player.togglePlayPause) {
 +                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-+                    .font(.system(size: 19, weight: .heavy))
-+                    .foregroundStyle(.primary)
-+                    .frame(width: 44, height: 44)
++                    .font(.system(size: 16, weight: .semibold))
++                    .foregroundStyle(.secondary)
++                    .frame(width: 34, height: 44)
 +                    .contentShape(Rectangle())
 +            }
 +            .buttonStyle(.pressable)
@@ -1568,9 +1570,9 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +            if !presentation.isInline {
 +                Button(action: player.next) {
 +                    Image(systemName: "forward.fill")
-+                        .font(.system(size: 19, weight: .heavy))
-+                        .foregroundStyle(.primary)
-+                        .frame(width: 44, height: 44)
++                        .font(.system(size: 16, weight: .semibold))
++                        .foregroundStyle(.secondary)
++                        .frame(width: 34, height: 44)
 +                        .contentShape(Rectangle())
 +                }
 +                .buttonStyle(.pressable)
@@ -1580,9 +1582,9 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                    showPlaybackQueue = true
 +                } label: {
 +                    Image(systemName: "list.bullet")
-+                        .font(.system(size: 18, weight: .heavy))
-+                        .foregroundStyle(.primary)
-+                        .frame(width: 44, height: 44)
++                        .font(.system(size: 15, weight: .semibold))
++                        .foregroundStyle(.secondary)
++                        .frame(width: 34, height: 44)
 +                        .contentShape(Rectangle())
 +                }
 +                .buttonStyle(.pressable)
@@ -1590,8 +1592,8 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                .accessibilityIdentifier("mini-player-queue")
 +            }
 +        }
-+        .padding(.leading, 12)
-+        .padding(.trailing, 6)
++        .padding(.leading, 8)
++        .padding(.trailing, 4)
 +        .padding(.vertical, 4)
 +        .frame(maxWidth: .infinity)
 +    }
@@ -1933,7 +1935,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  
      @Environment(\.presentSettingsSheet) private var presentSettingsSheet
      @Environment(\.openSearch) private var openSearch
-@@ -1809,7 +2257,7 @@
+@@ -1809,7 +2259,7 @@
                      }
                      .accessibilityLabel("快速切换账号")
                      .popover(isPresented: $showQuickAccountPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
