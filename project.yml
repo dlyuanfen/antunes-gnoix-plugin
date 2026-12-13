@@ -1,11 +1,11 @@
-# XcodeGen 工程定义：AntunesPlugin（imusic 1.3.2，基底 Antunes 3.6）
+# XcodeGen 工程定义：AntunesPlugin（imusic 1.4.0，基底 Antunes 3.8）
 #
 # 这是本仓库的“成品”形态：不用手写 project.pbxproj，跑
 #   ./scripts/generate-xcodeproj.sh
 # 就能生成 AntunesPlugin.xcodeproj。GitHub Actions 工作流也是这么干的。
 #
 # 目录布局（与 README 一致，三个仓库平级）：
-#   <workspace>/Antunes                  # Anyu1014/Antunes，tag 3.6
+#   <workspace>/Antunes                  # Anyu1014/Antunes，tag 3.8
 #   <workspace>/Gnoix                    # oilycn/Gnoix，main
 #   <workspace>/antunes-gnoix-plugin     # 本仓库（project.yml 所在目录）
 #
@@ -71,6 +71,8 @@ targets:
         type: folder
       - path: Resources/QishuiModeIcons
         type: folder
+      - path: Resources/BeatNet
+        type: folder
     info:
       path: Resources/Info.plist
       # XcodeGen 每次生成工程时都会把 info.path 指向的文件整个重写，
@@ -83,7 +85,7 @@ targets:
         CFBundleInfoDictionaryVersion: "6.0"
         CFBundleName: AntunesPlugin
         CFBundlePackageType: FMWK
-        CFBundleShortVersionString: "1.3.2"
+        CFBundleShortVersionString: "1.4.0"
         CFBundleSupportedPlatforms:
           - iPhoneOS
         CFBundleVersion: "1"
@@ -125,10 +127,10 @@ targets:
       # KumoneAudioDSP 不写在这里：它是 KumoneCore 内部的 target，
       # 不是 Antunes 包的 product，写了 xcodebuild 会报 Missing package product。
       # KumoneCore 自己的 target 依赖会把它一起链进来。
-    # 汽水验证 React 与听歌模式图标：KumoneCore 是静态链进本 framework 的，
+    # 汽水验证 React、听歌模式图标与 BeatNet 模型：KumoneCore 是静态链进本 framework 的，
     # SwiftPM 不会把 Kumone_KumoneCore.bundle 嵌进来，代码一旦访问
     # Bundle.module 就会 fatalError（QishuiFix.patch 改从 framework
-    # bundle 里找）。所以把这两组资源直接拷进仓库
+    # bundle 里找）。所以把这三组资源直接拷进仓库
     #（Resources/QishuiVerificationAssets、Resources/QishuiModeIcons），
     # 以文件夹引用（type: folder）声明为本 target 的 sources，原样拷进
     # framework。注意：不要用 resources: 键——xcodegen 会静默忽略它

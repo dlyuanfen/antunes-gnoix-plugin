@@ -18,7 +18,7 @@ need = {"id": "antunes", "name": "imusic", "apiVersion": 1,
         "binaryPath": "AntunesPlugin.framework/AntunesPlugin"}
 for k, v in need.items():
     assert m.get(k) == v, f"manifest {k}: expected {v!r}, got {m.get(k)!r}"
-assert m.get("version") == "1.3.2", f"manifest version: expected 1.3.2, got {m.get('version')!r}"
+assert m.get("version") == "1.4.0", f"manifest version: expected 1.4.0, got {m.get('version')!r}"
 assert m.get("updateURL") == "https://api.github.com/repos/dlyuanfen/antunes-gnoix-plugin/releases/latest", \
     f"manifest updateURL mismatch: {m.get('updateURL')!r}"
 print("manifest.json OK:", m["id"], m["version"])
@@ -59,5 +59,12 @@ PNG_COUNT="$(ls "$TMP/AntunesPlugin.framework/QishuiModeIcons"/*.png 2>/dev/null
 [ "$JS_COUNT" = "2" ] || { echo "QishuiVerificationAssets JS count: expected 2, got $JS_COUNT" >&2; exit 1; }
 [ "$PNG_COUNT" = "48" ] || { echo "QishuiModeIcons PNG count: expected 48, got $PNG_COUNT" >&2; exit 1; }
 echo "Qishui resources OK: 2 JS + 48 PNG"
+
+# 5. BeatNet 模型必须在 framework 根目录的 BeatNet/ 里（上游 3.8 自动混音
+#    靠它做节拍分析；缺了 AutoMix 会报 model_missing，BeatNetFix.patch
+#    改从 framework 根目录多路查找，这里 hard-fail 别靠人工核对）
+[ -f "$TMP/AntunesPlugin.framework/BeatNet/BeatNetBDA.mlpackage/Data/com.apple.CoreML/model.mlmodel" ] || { echo "BeatNet model.mlmodel missing from framework" >&2; exit 1; }
+[ -f "$TMP/AntunesPlugin.framework/BeatNet/BeatNetBDA.mlpackage/Data/com.apple.CoreML/weights/weight.bin" ] || { echo "BeatNet weight.bin missing from framework" >&2; exit 1; }
+echo "BeatNet resources OK: model.mlmodel + weight.bin"
 
 echo "OK: $PLUGIN"

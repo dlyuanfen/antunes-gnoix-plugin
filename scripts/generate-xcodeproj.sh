@@ -22,6 +22,12 @@ done
 [ -f ../Antunes/Package.swift ] || { echo "../Antunes doesn't look like the Antunes checkout" >&2; exit 1; }
 [ -d ../Gnoix/PluginKit ] || { echo "../Gnoix/PluginKit not found" >&2; exit 1; }
 
+# BeatNet 模型不进仓库，生成工程前从平级 Antunes checkout 拷过来。
+if [ ! -f Resources/BeatNet/BeatNetBDA.mlpackage/Data/com.apple.CoreML/weight.bin ]; then
+  mkdir -p Resources
+  cp -R ../Antunes/Sources/Kumone/Resources/BeatNet Resources/BeatNet
+fi
+
 xcodegen generate --spec project.yml
 echo "generated: AntunesPlugin.xcodeproj"
 
