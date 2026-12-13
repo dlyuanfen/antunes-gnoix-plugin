@@ -64,7 +64,16 @@ diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/K
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -400,122 +400,360 @@
+@@ -1,5 +1,8 @@
+ import Combine
+ import SwiftUI
++#if canImport(UIKit)
++import UIKit
++#endif
+ 
+ #if os(iOS)
+ public struct IOSMainWindow: View {
+@@ -400,122 +403,364 @@
          }
      }
  
@@ -439,6 +448,10 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +        // 横屏时播放控制器就在底栏左边一格，让它和歌词/板块胶囊进同一个
 +        // 玻璃容器 —— 按住放大时它们会像原生底栏那样连出一道颈。
 +        .modifier(PlayerGlassMerger(enabled: metrics.horizontal))
++        // 没歌词排时整块 chrome 宽度只剩缩短的播放栏，父层 ZStack
++        // 右对齐会把播放栏推到右边与小房子重叠；钉满宽左对齐，
++        // 播放栏始终向左缩进，关歌词也不右移。
++        .frame(maxWidth: .infinity, alignment: .leading)
 +        .padding(.horizontal, metrics.sideInset)
 +        // 插件环境统一从安全区底边量 bottomOffset（横屏也不再锚物理屏幕底，
 +        // 否则会压到宿主底栏上）。
@@ -531,7 +544,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
      }
  
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
-@@ -1015,574 +1253,13 @@
+@@ -1015,574 +1260,13 @@
      }
  }
  
@@ -1111,7 +1124,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  
      private struct QuickAccountItem: Identifiable {
          let id: String
-@@ -1607,7 +1284,7 @@
+@@ -1607,7 +1291,7 @@
                  isActive: isActive,
                  isExpired: AccountSessionHealth.isExpired(platform: .netease, id: String(saved.id)),
                  onSelect: {
@@ -1120,7 +1133,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                      guard !isActive else { return }
                      Task {
                          do {
-@@ -1629,7 +1306,7 @@
+@@ -1629,7 +1313,7 @@
                  isActive: isActive,
                  isExpired: AccountSessionHealth.isExpired(platform: .qq, id: saved.id),
                  onSelect: {
@@ -1129,7 +1142,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                      guard !isActive else { return }
                      Task {
                          do {
-@@ -1653,7 +1330,7 @@
+@@ -1653,7 +1337,7 @@
                  isActive: isActive,
                  isExpired: AccountSessionHealth.isExpired(platform: saved.platform, id: saved.userID),
                  onSelect: {
@@ -1138,7 +1151,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                      guard !isActive else { return }
                      Task {
                          do {
-@@ -1672,8 +1349,7 @@
+@@ -1672,8 +1356,7 @@
          }
      }
  
@@ -1148,7 +1161,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
          let content = VStack(spacing: 2) {
              if quickAccountItems.isEmpty {
                  Text("暂无已登录账号")
-@@ -1737,6 +1413,760 @@
+@@ -1737,6 +1420,771 @@
              content
          }
      }
@@ -1220,8 +1233,16 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +        withAnimation(spring) { expanded = next }
 +    }
 +
++    /// 小房子与弹出选项点按震动反馈。
++    private func haptic() {
++        #if canImport(UIKit)
++        UIImpactFeedbackGenerator(style: .light).impactOccurred()
++        #endif
++    }
++
 +    private var houseCapsule: some View {
 +        Button {
++            haptic()
 +            setExpanded(!expanded)
 +        } label: {
 +            Image(systemName: "house")
@@ -1260,6 +1281,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +
 +    private var accountOption: some View {
 +        Button {
++            haptic()
 +            setExpanded(false)
 +            showAccountPopover = true
 +        } label: {
@@ -1282,6 +1304,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +        let highlightOpacity: Double = dark ? 0.16 : 0.085
 +
 +        return Button {
++            haptic()
 +            setExpanded(false)
 +            onOpenSearch()
 +        } label: {
@@ -1312,6 +1335,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +        let highlightOpacity: Double = dark ? 0.16 : 0.085
 +
 +        return Button {
++            haptic()
 +            if isCurrent {
 +                onReselect(item.tab)
 +            } else {
@@ -1909,7 +1933,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  
      @Environment(\.presentSettingsSheet) private var presentSettingsSheet
      @Environment(\.openSearch) private var openSearch
-@@ -1809,7 +2239,7 @@
+@@ -1809,7 +2257,7 @@
                      }
                      .accessibilityLabel("快速切换账号")
                      .popover(isPresented: $showQuickAccountPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
