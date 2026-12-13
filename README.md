@@ -13,7 +13,7 @@
 样子：底部控制栏（小房子折叠导航）与汽水主页简单宫格/模块
 图标。插件 id、数据目录、登录继承不变。BeatNet 模型随插件包
 分发（CI 从上游 checkout 拷入 `Resources/BeatNet`，`BeatNetFix.patch` 改多路查找，
-避免插件里 `Bundle.module` fatalError）。未经手机验证。
+避免插件里 `Bundle.module` fatalError）。手机实测可以。
 
 ## 1.3.2 是什么
 
