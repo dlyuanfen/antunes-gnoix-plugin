@@ -1,8 +1,24 @@
 # imusic — Antunes 的 Gnoix 插件版
 
 把 Anyu1014/Antunes（聚合音乐客户端：网易云 / QQ / 酷狗 / 汽水 / 波点）
-做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.3.2**。
+做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.4.0**。
 
+
+## 1.4.0 是什么
+
+抛弃旧补丁链，直接基于上游 Antunes **3.8** 改：自研双播放器
+交叉淡化与 AutoMix 设置组全部撤掉，混音换上游 3.8 自动混音
+（BeatNet 节拍匹配、智能/固定淡化、背景流光、曲目直达专辑与
+歌手、歌词配色、存储明细均跟上游原样）。只保留两处 imusic
+样子：底部控制栏（小房子折叠导航）与汽水主页简单宫格/模块
+图标。插件 id、数据目录、登录继承不变。BeatNet 模型随插件包
+分发（CI 从上游 checkout 拷入 `Resources/BeatNet`，`BeatNetFix.patch` 改多路查找，
+避免插件里 `Bundle.module` fatalError）。未经手机验证。
+
+## 1.3.2 是什么
+
+设置/关于/免责声明/存储里的 Antunes 字样改 imusic。手机实测
+发布。
 
 ## 1.3.1 是什么
 
@@ -84,27 +100,28 @@ preroll 预热与 15ms 轮询换手（preroll 在尾巴 item 未 readyToPlay 时
 旧 imusic 1.1.0 的小房子胶囊、剪贴板登录转移、路径优先、汽水连播等
 改动**没有**带过来。插件 id 不变，旧版登录数据原样继承。
 
-## 补丁链（patches/KumoneCore/，按序套到 Antunes 3.6）
+## 补丁链（patches/KumoneCore/，按序套到 Antunes 3.8）
 
 | 补丁 | 作用 |
 |---|---|
 | `KumonePaths.patch` | 存储重定向：`KumonePaths.overrideApplicationSupport` 注入宿主 dataDirectory（本身、不拼子目录，保旧数据落点）；存储统计只算插件目录；下载镜像加 `imusic/` 命名空间 |
-| `QishuiFix.patch` | 汽水防崩：`Bundle.module`（插件里求值即 fatalError）改 `Bundle(for:)` 从 framework 根目录找验证 JS 与模式图标 |
-| `BottomSwap.patch` | 底部互换+导航折叠：`IOSMainWindow` 两块抽成 slot 函数、竖屏播放栏贴底、导航折叠为与播放栏齐平的小房子胶囊、向上弹出竖排胶囊（`FoldedNavSlot`，含账号切换入口）、clearance 按实际占位减小；`bottomOffset` 改 Theme 的 bottomMargin（6）避开宿主底栏；横屏不再锚物理屏幕底；两个歌单详情页定位按钮 clearance 取整组 chrome；并入 AutoMix 交叉淡化（`PlayerServiceIOS` 尾巴播放器重叠淡化 + `SettingsView` AutoMix 设置组，避免新增补丁改 workflow） |
+| `QishuiFix.patch` | 汽水防崩+简单宫格：`Bundle.module`（插件里求值即 fatalError）改 `Bundle(for:)` 从 framework 根目录找验证 JS 与模式图标；汽水主页改简单宫格 |
+| `BeatNetFix.patch` | 上游 3.8 自动混音防崩：BeatNet 模型查找改 `Bundle(for:)`/`Bundle.main`/`Kumone_KumoneCore.bundle` 多路查找，不碰 `Bundle.module` |
+| `BottomSwap.patch` | 底部互换+导航折叠：`IOSMainWindow` 两块抽成 slot 函数、竖屏播放栏贴底、导航折叠为与播放栏齐平的小房子胶囊、向上弹出竖排胶囊（`FoldedNavSlot`，含账号切换入口）、clearance 按实际占位减小；`bottomOffset` 改 Theme 的 bottomMargin（6）避开宿主底栏；横屏不再锚物理屏幕底；两个歌单详情页定位按钮 clearance 取整组 chrome |
 | `About.patch` | 关于页作者/仓库/名字/版本来源；去掉上游交流群行；图标换系统符号（上游 AboutIcon 不在 framework 里） |
 | `AntunesPluginBridge.swift` | 不是补丁：拷进 `Antunes/Sources/Kumone/`，在 KumoneCore 内部暴露存储注入/设置页/播放检查点/暂停 + 两个专辑详情构造器 |
 
 ## 构建
 
 GitHub Actions（`.github/workflows/build-plugin.yml`）：
-平级 checkout 本仓库、Antunes（tag `3.6`）、Gnoix（main），
+平级 checkout 本仓库、Antunes（tag `3.8`）、Gnoix（main），
 按上表套补丁 + 拷桥接文件，XcodeGen 生成工程后 xcodebuild，
 产物 `Antunes.gnoixplugin`。
 
 构建设置铁律（Kmusic dlopen 教训）：
 `GnoixPluginKit` target `BUILD_LIBRARY_FOR_DISTRIBUTION=YES`、
 插件 target `=NO`、工作流不传全局标志；Kingfisher 只链 GnoixPluginKit。
-汽水 JS + 48 个模式图标以 `type: folder` sources 进 framework
+汽水 JS + 48 个模式图标 + BeatNet 模型以 `type: folder` sources 进 framework
 （xcodegen 忽略 `resources:` 键）。
 
 本地构建（需 Mac）：三个仓库平级放好、套完补丁后 `./scripts/build-plugin.sh`，
