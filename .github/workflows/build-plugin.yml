@@ -10,7 +10,7 @@
 #       或在设置里导入；manifest 的 apiVersion 要与宿主一致。）
 #
 # 每次跑都会从上游重新拉源码、打补丁、重新编，所以产物永远对应
-# Antunes 3.6 + Gnoix main 当时的代码；上游改了契约，CI 会直接编失败，
+# Antunes 3.8 + Gnoix main 当时的代码；上游改了契约，CI 会直接编失败，
 # 而不是悄悄给你一个旧版插件。
 name: Build Antunes plugin
 
@@ -39,11 +39,11 @@ jobs:
         with:
           path: antunes-gnoix-plugin
 
-      - name: Checkout Antunes 3.6
+      - name: Checkout Antunes 3.8
         uses: actions/checkout@v4
         with:
           repository: Anyu1014/Antunes
-          ref: "3.6"
+          ref: "3.8"
           path: Antunes
 
       - name: Checkout Gnoix (PluginKit)
@@ -78,8 +78,17 @@ jobs:
         run: |
           cp antunes-gnoix-plugin/patches/KumoneCore/AntunesPluginBridge.swift \
              Antunes/Sources/Kumone/AntunesPluginBridge.swift
-           cd Antunes && git apply ../antunes-gnoix-plugin/patches/KumoneCore/KumonePaths.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/QishuiFix.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/BottomSwap.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/About.patch && git diff --stat
+           cd Antunes && git apply ../antunes-gnoix-plugin/patches/KumoneCore/KumonePaths.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/QishuiFix.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/BeatNetFix.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/BottomSwap.patch && git apply ../antunes-gnoix-plugin/patches/KumoneCore/About.patch && git diff --stat
          
+      - name: Vendor BeatNet model from Antunes checkout
+        # BeatNet 模型不进本仓库（二进制），CI 从上游 checkout 拷进
+        # Resources/BeatNet，project.yml 以 folder sources 进 framework。
+        run: |
+          mkdir -p antunes-gnoix-plugin/Resources
+          cp -R Antunes/Sources/Kumone/Resources/BeatNet antunes-gnoix-plugin/Resources/BeatNet
+          test -f antunes-gnoix-plugin/Resources/BeatNet/BeatNetBDA.mlpackage/Data/com.apple.CoreML/model.mlmodel
+          test -f antunes-gnoix-plugin/Resources/BeatNet/BeatNetBDA.mlpackage/Data/com.apple.CoreML/weights/weight.bin
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
