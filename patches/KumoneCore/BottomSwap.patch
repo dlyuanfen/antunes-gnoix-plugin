@@ -1,7 +1,8 @@
 diff --git a/Sources/Kumone/Features/Detail/AlbumDetailView.swift b/Sources/Kumone/Features/Detail/AlbumDetailView.swift
+index 820a633..629e1de 100644
 --- a/Sources/Kumone/Features/Detail/AlbumDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/AlbumDetailView.swift
-@@ -75,7 +75,7 @@
+@@ -75,7 +75,7 @@ struct AlbumDetailView: View {
              }
          }
          .navigationBarTitleDisplayMode(.inline)
@@ -11,9 +12,10 @@ diff --git a/Sources/Kumone/Features/Detail/AlbumDetailView.swift b/Sources/Kumo
          portraitContents
              .navigationTitle(album?.name ?? String(localized: "专辑"))
 diff --git a/Sources/Kumone/Features/Detail/ArtistDetailView.swift b/Sources/Kumone/Features/Detail/ArtistDetailView.swift
+index a0a0a29..1dc9a0f 100644
 --- a/Sources/Kumone/Features/Detail/ArtistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/ArtistDetailView.swift
-@@ -39,7 +39,7 @@
+@@ -39,7 +39,7 @@ struct ArtistDetailView: View {
                  }
              }
              .navigationBarTitleDisplayMode(.inline)
@@ -23,9 +25,10 @@ diff --git a/Sources/Kumone/Features/Detail/ArtistDetailView.swift b/Sources/Kum
              portraitContents
                  .navigationTitle(artist?.name ?? String(localized: "歌手"))
 diff --git a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift b/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
+index c03b2ad..f9ba110 100644
 --- a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
 +++ b/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
-@@ -288,7 +288,7 @@
+@@ -288,7 +288,7 @@ struct GradientCollectionPage<Tools: View, Rows: View>: View {
                  .ignoresSafeArea(.container, edges: .top)
              }
          }
@@ -35,18 +38,19 @@ diff --git a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift b/Sourc
          .preference(key: CoverFlowSurfacePreference.self, value: showsCoverFlow)
          .toolbarBackground(.hidden, for: .navigationBar)
 diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+index 1dc77b3..9ced072 100644
 --- a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
-@@ -258,7 +258,7 @@
+@@ -259,7 +259,7 @@ struct PlaylistDetailView: View {
          .navigationBarTitleDisplayMode(.inline)
-         .toolbarBackground(.hidden, for: .navigationBar)
+         .toolbarBackground(showsGradient ? .hidden : .automatic, for: .navigationBar)
          .progressiveTopBarInLandscape()
 -        .background(Platform.windowBackgroundColor.ignoresSafeArea())
 +        .background { Platform.windowBackgroundColor.ignoresSafeArea() }
          .scrollDismissesKeyboard(.interactively)
          #endif
      }
-@@ -427,8 +427,12 @@
+@@ -428,8 +428,12 @@ struct PlaylistDetailView: View {
              // 免得同一页出现两个入口。
              if landscapeLeftWidth == nil {
                  GeometryReader { geo in
@@ -62,6 +66,7 @@ diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/K
                          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                          .padding(.trailing, 16)
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
+index cbe8a77..b4e2210 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
 @@ -1,5 +1,8 @@
@@ -73,10 +78,38 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
  
  #if os(iOS)
  public struct IOSMainWindow: View {
-@@ -400,122 +403,364 @@
+@@ -402,122 +405,364 @@ public struct IOSMainWindow: View {
          }
      }
  
+-    /// 尺寸从偏好值里补进来；为 0 时按竖屏排版（此时不选横屏布局，避免闪一下再摆正）。
+-    private func customTabContent(size: CGSize) -> some View {
+-        Group {
+-            let isLandscape = size.width > size.height && size.width >= 500
+-            let hasTrack = player.hasCurrentTrack
+-            let showsBottomBar = showsBottomNavigation || (lyricsOpen && hasTrack)
+-            let playerOnly = hasTrack && !showsBottomBar
+-            let horizontal = isLandscape && hasTrack && showsBottomBar
+-            let equalWidth = horizontal && !lyricsOpen
+-            let sideInset: CGFloat = 18
+-            let gap: CGFloat = 10
+-            let layout = horizontal
+-                ? AnyLayout(HStackLayout(spacing: gap))
+-                : AnyLayout(VStackLayout(spacing: Theme.Layout.FloatingChrome.barSpacing))
+-            // 横屏关歌词时平分；开歌词则保留原来的 46:54。
+-            let playerWidth = equalWidth
+-                ? max(0, (size.width - sideInset * 2 - gap) / 2)
+-                : max(240, size.width * 0.46 - sideInset)
+-            let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
+-            let bottomOffset: CGFloat = -14
+-            let landscapeBottomInset: CGFloat = 20
+-            let chromeHeight = barHeight + (!horizontal && hasTrack && showsBottomBar
+-                ? Theme.Layout.FloatingChrome.miniPlayerHeight + Theme.Layout.FloatingChrome.barSpacing : 0)
+-            let clearance = isReadingConversation
+-                ? 0
+-                : (hasTrack || showsBottomBar
+-                    ? chromeHeight + (isLandscape ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
+-                    : Theme.Layout.scrollBreathingMargin)
 +    /// 拆开 customTabContent 的布局参数，避免页面、底栏和折叠导航
 +    /// 全部挤在一个 ViewBuilder 表达式里触发类型推断超时。
 +    private struct CustomTabMetrics {
@@ -109,7 +142,20 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +            )
 +        }
 +    }
-+
+ 
+-            ZStack {
+-                // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
+-                // （见 `renderedTabs` 的注释），露出的也是页面同色而不是窗口白。
+-                Color.clear
+-                    .background(pageBackground(activeTab))
+-                if settings.showHome {
+-                    page(.home) { tabStack(.home) { HomeView() } }
+-                }
+-                if settings.showExplore {
+-                    page(.explore) { tabStack(.explore) { ExploreView() } }
+-                }
+-                if settings.showFM {
+-                    page(.fm) { tabStack(.fm) { FMView() } }
 +    private static func customTabChromeHeight(horizontal: Bool,
 +                                              hasTrack: Bool,
 +                                              showsBottomBar: Bool,
@@ -130,65 +176,22 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                    height += Theme.Layout.FloatingChrome.barSpacing + barHeight
 +                } else if !hasTrack {
 +                    height += Theme.Layout.FloatingChrome.miniPlayerHeight
-+                }
+                 }
+-                if settings.showSearch {
+-                    page(.search) { tabStack(.search) { SearchView(query: "") } }
 +            } else {
 +                if hasTrack {
 +                    height += Theme.Layout.FloatingChrome.barSpacing
-+                }
+                 }
+-                page(.library) { tabStack(.library) { IOSLibraryView(showLogin: $showLogin) } }
 +                height += barHeight
-+            }
+             }
 +        }
 +        return height
 +    }
 +
-     /// 尺寸从偏好值里补进来；为 0 时按竖屏排版（此时不选横屏布局，避免闪一下再摆正）。
-     private func customTabContent(size: CGSize) -> some View {
--        Group {
--            let isLandscape = size.width > size.height && size.width >= 500
--            let hasTrack = player.hasCurrentTrack
--            let showsBottomBar = showsBottomNavigation || (lyricsOpen && hasTrack)
--            let playerOnly = hasTrack && !showsBottomBar
--            let horizontal = isLandscape && hasTrack && showsBottomBar
--            let equalWidth = horizontal && !lyricsOpen
--            let sideInset: CGFloat = 18
--            let gap: CGFloat = 10
--            let layout = horizontal
--                ? AnyLayout(HStackLayout(spacing: gap))
--                : AnyLayout(VStackLayout(spacing: Theme.Layout.FloatingChrome.barSpacing))
--            // 横屏关歌词时平分；开歌词则保留原来的 46:54。
--            let playerWidth = equalWidth
--                ? max(0, (size.width - sideInset * 2 - gap) / 2)
--                : max(240, size.width * 0.46 - sideInset)
--            let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
--            let bottomOffset: CGFloat = -14
--            let landscapeBottomInset: CGFloat = 20
--            let chromeHeight = barHeight + (!horizontal && hasTrack && showsBottomBar
--                ? Theme.Layout.FloatingChrome.miniPlayerHeight + Theme.Layout.FloatingChrome.barSpacing : 0)
--            let clearance = isReadingConversation
--                ? 0
--                : (hasTrack || showsBottomBar
--                    ? chromeHeight + (isLandscape ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
--                    : Theme.Layout.scrollBreathingMargin)
--
--            ZStack {
--                // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
--                // （见 `renderedTabs` 的注释），露出的也是页面同色而不是窗口白。
--                Color.clear
--                    .background(pageBackground(activeTab))
--                if settings.showHome {
--                    page(.home) { tabStack(.home) { HomeView() } }
--                }
--                if settings.showExplore {
--                    page(.explore) { tabStack(.explore) { ExploreView() } }
--                }
--                if settings.showFM {
--                    page(.fm) { tabStack(.fm) { FMView() } }
--                }
--                if settings.showSearch {
--                    page(.search) { tabStack(.search) { SearchView(query: "") } }
--                }
--                page(.library) { tabStack(.library) { IOSLibraryView(showLogin: $showLogin) } }
--            }
++    /// 尺寸从偏好值里补进来；为 0 时按竖屏排版（此时不选横屏布局，避免闪一下再摆正）。
++    private func customTabContent(size: CGSize) -> some View {
 +        let isLandscape: Bool = size.width > size.height && size.width >= 500
 +        let hasTrack: Bool = player.hasCurrentTrack
 +        let showsBottomBar: Bool = showsBottomNavigation || (lyricsOpen && hasTrack)
@@ -307,7 +310,13 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 -                            }
 -                            .transition(.move(edge: .bottom).combined(with: .opacity))
 -                    }
--
++                customTabBottomChrome(metrics)
++            }
++            // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
++            // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
++            .background { pageBackground(activeTab).ignoresSafeArea() }
++    }
+ 
 -                    if showsBottomBar {
 -                        GeometryReader { bottom in
 -                            // 底栏展开状态关在这一层：动画帧只重画底栏，不再带着
@@ -330,28 +339,6 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 -                .padding(.horizontal, sideInset)
 -                // 横屏从屏幕底量 20pt，和竖屏的 34pt 安全区减去 14pt 一致。
 -                .padding(.bottom, isLandscape ? landscapeBottomInset : bottomOffset)
--                }
--                }
--                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
--                .background {
--                    GeometryReader { geo in
--                        Color.clear.preference(key: InterfaceSizeKey.self, value: geo.size)
--                    }
--                    .allowsHitTesting(false)
--                }
--                // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
--                .ignoresSafeArea(.keyboard, edges: .bottom)
--                .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [])
-+                customTabBottomChrome(metrics)
-             }
-             // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
-             // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
--            .background(pageBackground(activeTab).ignoresSafeArea())
--        }
--        .animation(AppAnimation.standard, value: player.hasCurrentTrack)
-+            .background { pageBackground(activeTab).ignoresSafeArea() }
-+    }
-+
 +    private var customTabPages: some View {
 +        ZStack {
 +            // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
@@ -380,7 +367,7 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                ZStack(alignment: .bottomTrailing) {
 +                    customTabChromeRows(metrics)
 +                    foldedNavOverlay(metrics)
-+                }
+                 }
 +                // 歌词栏出现/消失时小房子随播放栏上下移动，
 +                // 与歌词条进出一起平滑过渡，不要跳变。
 +                .animation(AppAnimation.standard, value: metrics.lyricSlot)
@@ -424,7 +411,8 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                               foldedWidth: metrics.foldedPlayerWidth)
 +                if metrics.lyricSlot {
 +                    lyricRowSlot(barHeight: metrics.barHeight)
-+                }
+                 }
+-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
 +            } else {
 +                bottomBarSlot(showsBottomBar: metrics.showsBottomBar,
 +                              horizontal: metrics.horizontal,
@@ -493,14 +481,20 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                .nowPlayingTransitionSource(in: nowPlayingTransition)
 +                .frame(width: horizontal ? playerWidth : foldedWidth)
 +                // 把播放条中线报给详情页，横屏封面据此决定高度。
-+                .background {
+                 .background {
+-                    GeometryReader { geo in
+-                        Color.clear.preference(key: InterfaceSizeKey.self, value: geo.size)
 +                    GeometryReader { proxy in
 +                        Color.clear.preference(
 +                            key: MiniPlayerFramePreference.self,
 +                            value: proxy.frame(in: .global)
 +                        )
-+                    }
-+                }
+                     }
+-                    .allowsHitTesting(false)
+                 }
+-                // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
+-                .ignoresSafeArea(.keyboard, edges: .bottom)
+-                .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [])
 +                .transition(.move(edge: .bottom).combined(with: .opacity))
 +        }
 +    }
@@ -521,9 +515,13 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +                              // 容器里才会互相吸；容器由外层统一提供。
 +                              wrapsGlassContainer: !horizontal)
 +                }
-+            }
+             }
+-            // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
+-            // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
+-            .background(pageBackground(activeTab).ignoresSafeArea())
 +            .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
-+        }
+         }
+-        .animation(AppAnimation.standard, value: player.hasCurrentTrack)
 +    }
 +
 +    // imusic 1.4.1：竖屏导航折叠后，歌词条在播放栏下面单独占一排，整行宽。
@@ -544,627 +542,170 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
      }
  
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
-@@ -1015,574 +1260,13 @@
+@@ -1017,6 +1262,363 @@ private struct BottomBarSlot<Content: View>: View {
      }
  }
  
--private enum NowPlayingTransitionID {
--    static let surface = "now-playing-surface"
--}
--
--/// Login requested from the player must be presented by the player itself:
--/// the main window is already presenting its full-screen cover on iOS 18+.
--/// Keeping this state here also makes cancellation return to the same player.
--private struct NowPlayingLoginPresenter: ViewModifier {
 +/// 快速切换账号弹层内容：「我的」页顶栏 person.2 与底部小房子弹出选项
 +/// 共用同一份（imusic 1.2.2 抽出），账号列表与切换动作都是上游原实现。
 +private struct QuickAccountPopoverContent: View {
 +    @Binding var isPresented: Bool
-     @EnvironmentObject private var account: AccountStore
--    @State private var showLogin = false
--
--    func body(content: Content) -> some View {
--        content
--            .environment(\.openLogin, { showLogin = true })
--            .sheet(isPresented: $showLogin) {
--                LoginSheet()
--                    .environmentObject(account)
--            }
--    }
--}
--
--// MARK: - Mini player bar for iOS
--
--@available(iOS 26.0, *)
--private struct MiniPlayerAccessoryModifier: ViewModifier {
--    let isActive: Bool
--    let transitionNamespace: Namespace.ID
--    let colorScheme: ColorScheme
--
--    @ViewBuilder
--    func body(content: Content) -> some View {
--        if isActive {
--            content.tabViewBottomAccessory {
--                IOSMiniPlayerAccessory(transitionNamespace: transitionNamespace)
--                    // Pin the scheme so the search-active tab environment
--                    // doesn't flip the bar's text to white (#31).
--                    .environment(\.colorScheme, colorScheme)
--            }
--        } else {
--            content
--        }
--    }
--}
--
--@available(iOS 26.0, *)
--private struct IOSMiniPlayerAccessory: View {
--    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
--    @State private var lastKnownPlacementIsInline: Bool?
--    let transitionNamespace: Namespace.ID
--
--    var body: some View {
--        IOSMiniPlayerBar(presentation: presentation)
--            // Match the complete system accessory, never only its artwork.
--            .nowPlayingTransitionSource(in: transitionNamespace)
--            .onChange(of: placementIsInline, initial: true) { _, isInline in
--                if let isInline { lastKnownPlacementIsInline = isInline }
--            }
--    }
--
--    private var placementIsInline: Bool? {
--        placement.map { $0 == .inline }
--    }
--
--    private var presentation: IOSMiniPlayerBar.Presentation {
--        NowPlayingPresentationMetrics.shouldUseInlineMiniPlayerLayout(
--            placementIsInline: placementIsInline,
--            lastKnownPlacementIsInline: lastKnownPlacementIsInline
--        ) ? .inlineAccessory : .bottomAccessory
--    }
--}
--
--private extension View {
--    @ViewBuilder
--    func nowPlayingTransitionSource(in namespace: Namespace.ID) -> some View {
--        if #available(iOS 18.0, *) {
--            matchedTransitionSource(
--                id: NowPlayingTransitionID.surface,
--                in: namespace
--            )
--        } else {
--            // Pre-18 slides the full-screen cover up; there is no zoom to
--            // pair with.
--            self
--        }
--    }
--}
--
--/// Renders mini-player content inside either a system-owned tab accessory or
--/// the material-backed compatibility overlay used before iOS 26.
--///
--/// Do not add a background for `bottomAccessory` or `inlineAccessory`: the
--/// tab view owns their Liquid Glass surface and adding another material creates
--/// a visibly nested card.
--struct IOSMiniPlayerBar: View {
--    enum Presentation {
--        case bottomAccessory
--        case inlineAccessory
--        case legacyOverlay
--
--        var isInline: Bool { self == .inlineAccessory }
--        var drawsBackground: Bool { self == .legacyOverlay }
--    }
--
--    @EnvironmentObject private var player: PlayerService
--    @Environment(\.colorScheme) private var colorScheme
--    @Environment(\.openDestination) private var openDestination
--    let presentation: Presentation
--    var overlayHeight: CGFloat? = nil
--    var onToggleLyrics: (() -> Void)?
--    /// 横屏时和歌词、板块胶囊共用同一个玻璃容器，会让靠得够近的两片玻璃吸在一起。
--    var morphNamespace: Namespace.ID? = nil
--
--    /// 长按发生的时刻。系统 `Button` 和 `TapGesture` 都在**抬手**时触发，
--    /// 所以长按之后松手同样会「进入播放页」；记下长按时刻，把紧跟着的那次
--    /// 抬手当成无效动作丢掉——长按只算按住，不产生跳转。
--    @State private var longPressAt: Date?
--    @State private var showPlaybackQueue = false
--
--    var body: some View {
--        playerBarSurface
--            .background {
--                // 胶囊里封面和控制按钮之外的留白，也算「轻点一次进入」，
--                // 免得点了条子却没反应。
--                Color.clear
--                    .contentShape(Rectangle())
--                    .onTapGesture { openNowPlayingIfShortTap() }
--            }
--            .simultaneousGesture(
--                LongPressGesture(minimumDuration: 0.4)
--                    .onEnded { _ in longPressAt = Date() }
--            )
--            .simultaneousGesture(expandGesture)
--            .sheet(isPresented: $showPlaybackQueue) {
--                IOSPlaybackQueueView()
--                    .modifier(OfflinePlaybackAlert(player: player, onDownloads: {
--                        showPlaybackQueue = false
--                        openDestination(.downloaded)
--                    }))
--                    .modifier(MeteredDownloadAlert())
--            }
--    }
--
--    /// 轻点一次进入播放页；长按之后的那次抬手不算。
--    private func openNowPlayingIfShortTap() {
--        if let t = longPressAt, Date().timeIntervalSince(t) < 0.6 { return }
--        longPressAt = nil
--        showNowPlaying()
--    }
--
--    @ViewBuilder
--    private var playerBarSurface: some View {
--        if presentation.drawsBackground {
--            // Same surface as the tab bar pill so the two read as one glass family.
--            //
--            // No `.shadow` here: Liquid Glass is composited by the system in its
--            // own layer, and a SwiftUI shadow is rebuilt from that layer's alpha.
--            // When the now-playing zoom cover dismisses, the glass re-samples its
--            // backdrop every frame, so the shadow drops and pops back — the black
--            // halo the player bar had was flickering, not shading. The tab pill
--            // never had one; the blur and the hairline are the separation.
--            content
--                .frame(height: overlayHeight)
--                .nativeGlassCapsule()
--                .glassMorphID("player", in: morphNamespace)
--                .overlay {
--                    Capsule()
--                        .strokeBorder(.white.opacity(colorScheme == .dark ? 0.08 : 0.22),
--                                      lineWidth: 0.5)
--                }
--        } else {
--            content
--        }
--    }
--
--    private var content: some View {
--        HStack(spacing: 4) {
--            summarySlot
--                .accessibilityIdentifier("mini-player-now-playing")
--
--
--            if !presentation.isInline {
--                // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
--                Button(action: player.isFMMode ? player.fmTrash : player.previous) {
--                    Image(systemName: player.isFMMode ? "trash" : "backward.fill")
--                        .font(.system(size: 19, weight: .heavy))
--                        .foregroundStyle(.primary)
--                        .frame(width: 44, height: 44)
--                        .contentShape(Rectangle())
--                }
--                .buttonStyle(.pressable)
--                .accessibilityLabel(player.isFMMode ? "不喜欢，换一首" : "上一首")
--            }
--
--            Button(action: player.togglePlayPause) {
--                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
--                    .font(.system(size: 19, weight: .heavy))
--                    .foregroundStyle(.primary)
--                    .frame(width: 44, height: 44)
--                    .contentShape(Rectangle())
--            }
--            .buttonStyle(.pressable)
--            .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
--
--            if !presentation.isInline {
--                Button(action: player.next) {
--                    Image(systemName: "forward.fill")
--                        .font(.system(size: 19, weight: .heavy))
--                        .foregroundStyle(.primary)
--                        .frame(width: 44, height: 44)
--                        .contentShape(Rectangle())
--                }
--                .buttonStyle(.pressable)
--                .accessibilityLabel("下一首")
--
--                Button {
--                    showPlaybackQueue = true
--                } label: {
--                    Image(systemName: "list.bullet")
--                        .font(.system(size: 18, weight: .heavy))
--                        .foregroundStyle(.primary)
--                        .frame(width: 44, height: 44)
--                        .contentShape(Rectangle())
--                }
--                .buttonStyle(.pressable)
--                .accessibilityLabel("播放列表")
--                .accessibilityIdentifier("mini-player-queue")
--            }
--        }
--        .padding(.leading, 12)
--        .padding(.trailing, 6)
--        .padding(.vertical, 4)
--        .frame(maxWidth: .infinity)
--    }
--
--    private var summarySlot: some View {
--        Button(action: openNowPlayingIfShortTap) {
--            trackSummary(for: player.currentTrack)
--        }
--        .buttonStyle(.plain)
--        .frame(height: artworkSize)
--        .accessibilityLabel(nowPlayingAccessibilityLabel)
--        .accessibilityHint("打开正在播放")
--    }
--
--    private func trackSummary(for track: Track?) -> some View {
--        HStack(alignment: .top, spacing: 8) {
--            CachedAsyncImage(url: track?.album.picUrl?.resizedImageURL(128))
--                .frame(
--                    width: artworkSize,
--                    height: artworkSize
--                )
--                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
--                .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
--
--            VStack(alignment: .leading, spacing: metadataSpacing) {
--                Text(track?.name ?? "")
--                    .font(titleFont)
--                    .foregroundStyle(.primary)
--                    .lineLimit(1)
--
--                Text(track?.artistNames ?? "")
--                    .font(artistFont)
--                    .foregroundStyle(.secondary)
--                    .lineLimit(1)
--            }
--            .frame(maxWidth: .infinity, alignment: .topLeading)
--        }
--        .contentShape(Rectangle())
--        .frame(maxWidth: .infinity, alignment: .leading)
--        .opacity(track == nil ? 0 : 1)
--    }
--
--    private var artworkSize: CGFloat {
--        presentation.isInline ? 28 : 32
--    }
--
--    private var titleFont: Font {
--        .system(size: presentation.isInline ? 10 : 13, weight: .semibold)
--    }
--
--    private var artistFont: Font {
--        .system(size: presentation.isInline ? 8 : 10)
--    }
--
--    private var metadataSpacing: CGFloat {
--        presentation.isInline ? 2 : 3
--    }
--
--    private var nowPlayingAccessibilityLabel: String {
--        let title = player.currentTrack?.name ?? String(localized: "正在播放")
--        guard let artist = player.currentTrack?.artistNames, !artist.isEmpty else {
--            return title
--        }
--        return "\(title)，\(artist)"
--    }
--
--    private var expandGesture: some Gesture {
--        DragGesture(minimumDistance: 8)
--            .onEnded { value in
--                guard NowPlayingPresentationMetrics.shouldExpandFromMiniPlayer(
--                    translation: value.translation.height,
--                    predictedTranslation: value.predictedEndTranslation.height
--                ) else { return }
--                showNowPlaying()
--            }
--    }
--
--    private func showNowPlaying() {
--        player.showNowPlaying = true
--    }
--}
--
--// MARK: - iOS Library View
--
--struct IOSLibraryView: View {
--    @AppStorage("librarySearchButton") private var librarySearchButton = true
--    @AppStorage("libraryGlass") private var libraryGlassOn = false
--    @Binding var showLogin: Bool
--    @EnvironmentObject private var account: AccountStore
++    @EnvironmentObject private var account: AccountStore
 +    @ObservedObject private var qqAuth = QQMusicAuth.shared
-     @ObservedObject private var extraAuth = ExtraPlatformAuthStore.shared
--    @Environment(\.scenePhase) private var scenePhase
--    @State private var hasUnreadMessages = false
--    @State private var showQuickAccountPopover = false
--    @AppStorage("libraryOrder") private var libraryOrder = "liked,daily,recents,collections,downloads,cloud,rank"
--    @AppStorage("libraryShowsLiked") private var libraryShowsLiked = true
--    @AppStorage("libraryShowsDaily") private var libraryShowsDaily = true
--    @AppStorage("libraryShowsRecents") private var libraryShowsRecents = true
--    @AppStorage("libraryShowsRank") private var libraryShowsRank = true
--    @AppStorage("libraryShowsCollections") private var libraryShowsCollections = true
--    @AppStorage("libraryShowsDownloads") private var libraryShowsDownloads = true
--    @AppStorage("libraryShowsCloud") private var libraryShowsCloud = true
--    @AppStorage("libraryShowsCreatedPlaylists") private var libraryShowsCreatedPlaylists = true
--    @AppStorage("libraryShowsCollectedPlaylists") private var libraryShowsCollectedPlaylists = true
--    @AppStorage("libraryShowsOtherAccountsPlaylists") private var libraryShowsOtherAccountsPlaylists = false
--    @AppStorage("libraryHiddenOtherAccountScopes") private var libraryHiddenOtherAccountScopes = ""
--    @StateObject private var otherAccountPlaylists = OtherAccountPlaylistsModel()
--
--    /// 其他账号歌单的缓存签名：只在这些值变化时才重新拉取。
--    private var otherAccountsTaskKey: String {
--        guard libraryShowsOtherAccountsPlaylists else { return "off" }
--        let ids = PlaybackSources.shared.savedAccounts()
--            .map { $0.key }
--            .filter { $0 != activeAccountKey }
--            .sorted()
--        return "on|\(account.activePlatform.rawValue)|\(activeAccountKey ?? "-")|\(libraryHiddenOtherAccountScopes)|\(ids.joined(separator: ","))"
--    }
--
--    /// 当前正在使用的账号键（只排除它本人；同平台的其他账号仍然会列出来）。
--    private var activeAccountKey: String? {
--        let platform = account.activePlatform
--        let accountID: String?
--        switch platform {
--        case .netease: accountID = account.authenticatedAccountID.map(String.init)
--        case .qq: accountID = qqAuth.isLoggedIn ? qqAuth.uin : nil
--        case .kugou, .qishui, .bodian: accountID = extraAuth.activeAccountID
--        }
--        return OtherAccountPlaylistsModel.activeAccountKey(platform: platform, accountID: accountID)
--    }
--
--    /// 当前账号自己的歌单 id。其他账号如果再列一次同一份歌单，就必须跳过：
--    /// 同一个 Section 里出现两行相同 id，SwiftUI 会把行一起吞掉（表现为网易云歌单全没了）。
--    private var ownPlaylistIDs: Set<Int> {
--        Set(account.userPlaylists.map(\.id))
--    }
--
--    private var ownQQPlaylistIDs: Set<String> {
--        // 只有 QQ 是当前激活平台时，`qqAuth` 里的歌单才真的是「我自己」的。
--        // 其它平台下 `qqAuth` 留着的是上一个 QQ 会话的残留，拿它的 id 去做排除，
--        // 会把已保存 QQ 账号的歌单整段吞掉（表现为「创建的歌单里 QQ 的歌单全没了」）。
--        guard account.activePlatform == .qq else { return [] }
--        let created: [QQMusicAuth.PlaylistSummary] =
--            (settings.showLikedInCreated ? (qqAuth.likedPlaylist.map { [$0] } ?? []) : []) + qqAuth.createdPlaylists
--        return Set(created.map(\.id))
--    }
--
--    /// 真正要插入「创建的歌单」的其他账号行（已剔除与自己重复的条目）。
--    private var visibleOtherAccountPlaylists: [OtherAccountPlaylist] {
--        guard libraryShowsOtherAccountsPlaylists else { return [] }
--        return OtherAccountPlaylistsModel.excludingOwn(otherAccountPlaylists.playlists,
--                                                       ownPlaylistIDs: ownPlaylistIDs,
--                                                       ownPlatform: account.activePlatform)
--    }
--
--    private var visibleOtherQQRows: [OtherAccountPlaylistsModel.QqRow] {
--        guard libraryShowsOtherAccountsPlaylists else { return [] }
--        return OtherAccountPlaylistsModel.excludingOwnQQ(otherAccountPlaylists.qqRows,
--                                                         ownPlaylistIDs: ownQQPlaylistIDs)
--    }
--
--    /// 其他账号歌单是否已有可展示的行（普通平台或 QQ）。
--    private var hasOtherAccountRows: Bool {
--        !visibleOtherAccountPlaylists.isEmpty || !visibleOtherQQRows.isEmpty
--    }
--
--    /// 其他账号的歌单行要放进当前平台的「创建的歌单」里：主平台是 QQ 时放进 QQ 那一段，
--    /// 其余情况放进网易云/其它平台那一段，保证同一份数据只出现一次。
--    private var otherAccountRowsInNeteaseSection: Bool { account.activePlatform != .qq }
--
--    /// 创建板块和排序面板共用同一组条目。
--    enum LibraryCreatedRow: Identifiable {
--        case own(PlaylistSummary)
--        case ownQQ(QQMusicAuth.PlaylistSummary)
--        case other(OtherAccountPlaylist)
--        case otherQQ(OtherAccountPlaylistsModel.QqRow)
--
--        var key: String {
--            switch self {
--            case .own(let p): return "self:\(p.id)"
--            case .ownQQ(let p): return "qq:\(p.id)"
--            case .other(let e): return "\(e.platform.rawValue):\(e.playlist.id)"
--            case .otherQQ(let e): return "qq:\(e.accountID):\(e.playlist.id)"
--            }
--        }
--        var id: String { key }
--        var sortItem: NamedPlaylist {
--            switch self {
--            case .own(let p):
--                return NamedPlaylist(id: key, name: p.name, trackCount: p.trackCount, coverURL: p.coverURL?.resizedImageURL(80))
--            case .ownQQ(let p):
--                return NamedPlaylist(id: key, name: p.name, trackCount: p.trackCount, coverURL: Self.qqCoverURL(p.coverURL))
--            case .other(let e):
--                return NamedPlaylist(id: key, name: e.playlist.name, trackCount: e.playlist.trackCount,
--                                     source: e.platform.displayName, coverURL: e.playlist.coverURL?.resizedImageURL(80))
--            case .otherQQ(let e):
--                return NamedPlaylist(id: key, name: e.playlist.name, trackCount: e.playlist.trackCount,
--                                     source: "QQ 音乐", coverURL: Self.qqCoverURL(e.playlist.coverURL))
--            }
--        }
--
--        private static func qqCoverURL(_ raw: String) -> URL? {
--            raw.isEmpty ? nil : URL(string: raw)
--        }
--    }
--
--    private func createdRows(isQQ: Bool) -> [LibraryCreatedRow] {
--        var rows: [LibraryCreatedRow]
--        if isQQ {
--            let own = (settings.showLikedInCreated ? (qqAuth.likedPlaylist.map { [$0] } ?? []) : []) + qqAuth.createdPlaylists
--            rows = own.map { .ownQQ($0) }
--        } else {
--            rows = account.createdPlaylists.map { .own($0) }
--        }
--        rows += visibleOtherAccountPlaylists.map { .other($0) }
--        rows += visibleOtherQQRows.map { .otherQQ($0) }
--        return rows
--    }
--
--    private func orderedCreatedRows(isQQ: Bool) -> [LibraryCreatedRow] {
--        PlaylistOrderStore.ordered(createdRows(isQQ: isQQ), platform: isQQ ? "qq" : "netease", key: \.key)
--    }
--
--    @ViewBuilder
--    private func libraryCreatedRow(_ row: LibraryCreatedRow) -> some View {
--        let item = row.sortItem
--        switch row {
--        case .own(let playlist):
--            NavigationLink(value: Destination.createdPlaylist(playlist.id)) {
--                libraryCreatedLabel(item)
--                    .task(id: playlist.coverURL) { await ImageCache.shared.prefetch(playlist.coverURL?.resizedImageURL(512)) }
--            }
--        case .other(let entry):
--            NavigationLink(value: Destination.createdPlaylist(entry.playlist.id)) {
--                libraryCreatedLabel(item)
--                    .task(id: entry.playlist.coverURL) { await ImageCache.shared.prefetch(entry.playlist.coverURL?.resizedImageURL(512)) }
--            }
--        case .ownQQ(let playlist):
--            NavigationLink(value: Destination.createdQQPlaylist(playlist)) {
--                libraryCreatedLabel(item)
--            }
--        case .otherQQ(let row):
--            NavigationLink(value: Destination.createdQQSavedPlaylist(row)) {
--                libraryCreatedLabel(item)
--            }
--        }
--    }
--
--    @ScaledMetric(relativeTo: .body) private var libraryMusicSize: CGFloat = 17
--
--    private func libraryCreatedLabel(_ item: NamedPlaylist) -> some View {
--        HStack(spacing: 12) {
--            CachedAsyncImage(url: item.coverURL, animated: false)
--                .frame(width: 40, height: 40)
--                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
--            VStack(alignment: .leading, spacing: 2) {
--                Text(item.name).font(.subheadline).lineLimit(1)
--                Group {
--                    if let source = item.source { Text("\(item.trackCount) 首 · \(source)") }
--                    else { Text("\(item.trackCount) 首") }
--                }
--                .font(.footnote)
--                .foregroundStyle(.secondary)
--                .lineLimit(1)
--            }
--        }
--    }
--
--    /// “我的音乐”那一组行的顺序与开关，读的是设置里同一批 AppStorage 键。
--    private var libraryRowOrder: [String] {
--        let all = ["liked", "daily", "recents", "collections", "downloads", "cloud", "rank"]
--        let order = libraryOrder.split(separator: ",").map(String.init)
--        return all
--            .sorted { (order.firstIndex(of: $0) ?? 99) < (order.firstIndex(of: $1) ?? 99) }
--            .filter(libraryRowEnabled)
--    }
--
--    private func libraryRowEnabled(_ key: String) -> Bool {
--        switch key {
--        case "liked": return libraryShowsLiked
--        case "daily": return libraryShowsDaily
--        case "recents": return libraryShowsRecents
--        case "rank": return libraryShowsRank
--        case "collections": return libraryShowsCollections
--        case "downloads": return libraryShowsDownloads
--        case "cloud": return libraryShowsCloud
--        default: return true
--        }
--    }
--
--
--    @ViewBuilder
--    private func libraryRow(_ key: String) -> some View {
--        switch key {
--        case "liked":
--            if let liked = account.likedSongsPlaylist {
--                NavigationLink(value: Destination.playlist(liked.id)) {
--                    Label {
--                        Text("我喜欢的音乐")
--                            .foregroundStyle(.primary)
--                    } icon: {
--                        Image(systemName: "heart.fill")
--                            .foregroundStyle(Color(red: 1.0, green: 77 / 255, blue: 109 / 255))
--                    }
--                }
--            }
--        case "daily":
--            if account.activePlatform != .qishui {
--                NavigationLink(value: Destination.daily) {
--                    Label("每日推荐", systemImage: "calendar")
--                }
--            }
--        case "recents":
--            NavigationLink(value: Destination.recents) {
--                Label("最近播放", systemImage: "clock.fill")
--            }
--        case "rank":
--            if account.activePlatform != .qishui && account.activePlatform != .bodian {
--                NavigationLink(value: Destination.listeningRank) {
--                    Label("听歌排行", systemImage: "chart.bar.xaxis")
--                }
--            }
--        case "collections":
--            NavigationLink(value: Destination.collections) {
--                Label("我的收藏", systemImage: "star.fill")
--            }
--        case "downloads":
--            NavigationLink(value: Destination.downloaded) {
--                Label("我的下载", systemImage: "arrow.down.circle.fill")
--            }
--        case "cloud":
--            if account.activePlatform == .netease || account.activePlatform == .kugou {
--                NavigationLink(value: Destination.cloud) {
--                    Label("音乐云盘", systemImage: "icloud.fill")
--                }
--            }
--        default:
--            EmptyView()
--        }
--    }
- 
-     private struct QuickAccountItem: Identifiable {
-         let id: String
-@@ -1607,7 +1291,7 @@
-                 isActive: isActive,
-                 isExpired: AccountSessionHealth.isExpired(platform: .netease, id: String(saved.id)),
-                 onSelect: {
--                    showQuickAccountPopover = false
++    @ObservedObject private var extraAuth = ExtraPlatformAuthStore.shared
++
++    private struct QuickAccountItem: Identifiable {
++        let id: String
++        let nickname: String
++        let platformLabel: String
++        let avatarURL: URL?
++        let isActive: Bool
++        /// 这份保存的登录已经被平台判成过期，需要在名字后面提示重新登录。
++        var isExpired: Bool = false
++        let onSelect: () -> Void
++    }
++
++    private var quickAccountItems: [QuickAccountItem] {
++        var items: [QuickAccountItem] = []
++        for saved in account.savedAccounts {
++            let isActive = account.hasAuthCookie && account.authenticatedAccountID == saved.id
++            items.append(QuickAccountItem(
++                id: "ne:\(saved.id)",
++                nickname: saved.nickname.isEmpty ? "网易云账号" : saved.nickname,
++                platformLabel: "网易云",
++                avatarURL: saved.avatarUrl?.resizedImageURL(80),
++                isActive: isActive,
++                isExpired: AccountSessionHealth.isExpired(platform: .netease, id: String(saved.id)),
++                onSelect: {
 +                    isPresented = false
-                     guard !isActive else { return }
-                     Task {
-                         do {
-@@ -1629,7 +1313,7 @@
-                 isActive: isActive,
-                 isExpired: AccountSessionHealth.isExpired(platform: .qq, id: saved.id),
-                 onSelect: {
--                    showQuickAccountPopover = false
++                    guard !isActive else { return }
++                    Task {
++                        do {
++                            try await account.switchSavedAccount(saved.id)
++                        } catch {
++                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
++                        }
++                    }
++                }
++            ))
++        }
++        for saved in qqAuth.savedAccounts {
++            let isActive = !account.hasAuthCookie && qqAuth.isLoggedIn && qqAuth.uin == saved.id
++            items.append(QuickAccountItem(
++                id: "qq:\(saved.id)",
++                nickname: saved.nickname.isEmpty ? "QQ音乐用户" : saved.nickname,
++                platformLabel: "QQ 音乐",
++                avatarURL: URL(string: saved.avatarURL),
++                isActive: isActive,
++                isExpired: AccountSessionHealth.isExpired(platform: .qq, id: saved.id),
++                onSelect: {
 +                    isPresented = false
-                     guard !isActive else { return }
-                     Task {
-                         do {
-@@ -1653,7 +1337,7 @@
-                 isActive: isActive,
-                 isExpired: AccountSessionHealth.isExpired(platform: saved.platform, id: saved.userID),
-                 onSelect: {
--                    showQuickAccountPopover = false
++                    guard !isActive else { return }
++                    Task {
++                        do {
++                            try await qqAuth.switchAccount(saved.id)
++                            await qqAuth.refreshLibrary()
++                            ToastCenter.shared.show("已切换至 QQ 音乐")
++                        } catch {
++                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
++                        }
++                    }
++                }
++            ))
++        }
++        for saved in extraAuth.savedAccounts {
++            let isActive = !account.hasAuthCookie && !qqAuth.isLoggedIn && extraAuth.isLoggedIn && extraAuth.activeAccountID == saved.id
++            items.append(QuickAccountItem(
++                id: "ex:\(saved.id)",
++                nickname: saved.nickname.isEmpty ? "\(saved.platform.displayName)用户" : saved.nickname,
++                platformLabel: saved.platform.displayName,
++                avatarURL: URL(string: saved.avatarURL),
++                isActive: isActive,
++                isExpired: AccountSessionHealth.isExpired(platform: saved.platform, id: saved.userID),
++                onSelect: {
 +                    isPresented = false
-                     guard !isActive else { return }
-                     Task {
-                         do {
-@@ -1672,8 +1356,7 @@
-         }
-     }
- 
--    @ViewBuilder
--    private var quickAccountPopoverContent: some View {
++                    guard !isActive else { return }
++                    Task {
++                        do {
++                            try await extraAuth.switchAccount(saved.id)
++                            ToastCenter.shared.show("已切换至 \(saved.platform.displayName)")
++                        } catch {
++                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
++                        }
++                    }
++                }
++            ))
++        }
++        return items.sorted { lhs, rhs in
++            if lhs.isActive != rhs.isActive { return lhs.isActive }
++            return false
++        }
++    }
++
 +    var body: some View {
-         let content = VStack(spacing: 2) {
-             if quickAccountItems.isEmpty {
-                 Text("暂无已登录账号")
-@@ -1737,6 +1420,773 @@
-             content
-         }
-     }
++        let content = VStack(spacing: 2) {
++            if quickAccountItems.isEmpty {
++                Text("暂无已登录账号")
++                    .font(.system(size: 13))
++                    .foregroundStyle(.secondary)
++                    .frame(maxWidth: .infinity)
++                    .padding(.vertical, 12)
++            } else {
++                ForEach(quickAccountItems) { item in
++                    Button(action: item.onSelect) {
++                        HStack(spacing: 10) {
++                            if let avatarURL = item.avatarURL {
++                                CachedAsyncImage(url: avatarURL, animated: false)
++                                    .frame(width: 30, height: 30)
++                                    .clipShape(Circle())
++                            } else {
++                                Image(systemName: "person.crop.circle.fill")
++                                    .resizable()
++                                    .scaledToFit()
++                                    .frame(width: 30, height: 30)
++                                    .foregroundStyle(.secondary)
++                            }
++                            VStack(alignment: .leading, spacing: 2) {
++                                Text(item.nickname)
++                                    .font(.system(size: 14, weight: .semibold))
++                                    .foregroundStyle(.primary)
++                                    .lineLimit(1)
++                                if item.isExpired {
++                                    Text("（登录过期，请重新登录）")
++                                        .font(.system(size: 11))
++                                        .foregroundStyle(.orange)
++                                        .lineLimit(1)
++                                }
++                                Text(item.platformLabel)
++                                    .font(.system(size: 11))
++                                    .foregroundStyle(.secondary)
++                                    .lineLimit(1)
++                            }
++                            Spacer(minLength: 4)
++                            if item.isActive {
++                                Image(systemName: "checkmark")
++                                    .font(.system(size: 13, weight: .semibold))
++                                    .foregroundStyle(Theme.accent)
++                            }
++                        }
++                        .padding(.horizontal, 10)
++                        .padding(.vertical, 9)
++                        .frame(maxWidth: .infinity, alignment: .leading)
++                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
++                    }
++                    .buttonStyle(.plain)
++                }
++            }
++        }
++        .padding(6)
++        .frame(width: 244)
++
++        if #available(iOS 16.4, *) {
++            content.presentationCompactAdaptation(.popover)
++        } else {
++            content
++        }
++    }
 +}
 +
 +/// imusic 1.2.2：竖屏导航折叠。小房子胶囊与播放栏同一排等高齐平
@@ -1362,580 +903,246 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
 +    }
 +}
 +
-+private enum NowPlayingTransitionID {
-+    static let surface = "now-playing-surface"
-+}
-+
-+/// Login requested from the player must be presented by the player itself:
-+/// the main window is already presenting its full-screen cover on iOS 18+.
-+/// Keeping this state here also makes cancellation return to the same player.
-+private struct NowPlayingLoginPresenter: ViewModifier {
-+    @EnvironmentObject private var account: AccountStore
-+    @State private var showLogin = false
-+
-+    func body(content: Content) -> some View {
-+        content
-+            .environment(\.openLogin, { showLogin = true })
-+            .sheet(isPresented: $showLogin) {
-+                LoginSheet()
-+                    .environmentObject(account)
-+            }
-+    }
-+}
-+
-+// MARK: - Mini player bar for iOS
-+
-+@available(iOS 26.0, *)
-+private struct MiniPlayerAccessoryModifier: ViewModifier {
-+    let isActive: Bool
-+    let transitionNamespace: Namespace.ID
-+    let colorScheme: ColorScheme
-+
-+    @ViewBuilder
-+    func body(content: Content) -> some View {
-+        if isActive {
-+            content.tabViewBottomAccessory {
-+                IOSMiniPlayerAccessory(transitionNamespace: transitionNamespace)
-+                    // Pin the scheme so the search-active tab environment
-+                    // doesn't flip the bar's text to white (#31).
-+                    .environment(\.colorScheme, colorScheme)
-+            }
-+        } else {
-+            content
-+        }
-+    }
-+}
-+
-+@available(iOS 26.0, *)
-+private struct IOSMiniPlayerAccessory: View {
-+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
-+    @State private var lastKnownPlacementIsInline: Bool?
-+    let transitionNamespace: Namespace.ID
-+
-+    var body: some View {
-+        IOSMiniPlayerBar(presentation: presentation)
-+            // Match the complete system accessory, never only its artwork.
-+            .nowPlayingTransitionSource(in: transitionNamespace)
-+            .onChange(of: placementIsInline, initial: true) { _, isInline in
-+                if let isInline { lastKnownPlacementIsInline = isInline }
-+            }
-+    }
-+
-+    private var placementIsInline: Bool? {
-+        placement.map { $0 == .inline }
-+    }
-+
-+    private var presentation: IOSMiniPlayerBar.Presentation {
-+        NowPlayingPresentationMetrics.shouldUseInlineMiniPlayerLayout(
-+            placementIsInline: placementIsInline,
-+            lastKnownPlacementIsInline: lastKnownPlacementIsInline
-+        ) ? .inlineAccessory : .bottomAccessory
-+    }
-+}
-+
-+private extension View {
-+    @ViewBuilder
-+    func nowPlayingTransitionSource(in namespace: Namespace.ID) -> some View {
-+        if #available(iOS 18.0, *) {
-+            matchedTransitionSource(
-+                id: NowPlayingTransitionID.surface,
-+                in: namespace
-+            )
-+        } else {
-+            // Pre-18 slides the full-screen cover up; there is no zoom to
-+            // pair with.
-+            self
-+        }
-+    }
-+}
-+
-+/// Renders mini-player content inside either a system-owned tab accessory or
-+/// the material-backed compatibility overlay used before iOS 26.
-+///
-+/// Do not add a background for `bottomAccessory` or `inlineAccessory`: the
-+/// tab view owns their Liquid Glass surface and adding another material creates
-+/// a visibly nested card.
-+struct IOSMiniPlayerBar: View {
-+    enum Presentation {
-+        case bottomAccessory
-+        case inlineAccessory
-+        case legacyOverlay
-+
-+        var isInline: Bool { self == .inlineAccessory }
-+        var drawsBackground: Bool { self == .legacyOverlay }
-+    }
-+
-+    @EnvironmentObject private var player: PlayerService
-+    @Environment(\.colorScheme) private var colorScheme
-+    @Environment(\.openDestination) private var openDestination
-+    let presentation: Presentation
-+    var overlayHeight: CGFloat? = nil
-+    var onToggleLyrics: (() -> Void)?
-+    /// 横屏时和歌词、板块胶囊共用同一个玻璃容器，会让靠得够近的两片玻璃吸在一起。
-+    var morphNamespace: Namespace.ID? = nil
-+
-+    /// 长按发生的时刻。系统 `Button` 和 `TapGesture` 都在**抬手**时触发，
-+    /// 所以长按之后松手同样会「进入播放页」；记下长按时刻，把紧跟着的那次
-+    /// 抬手当成无效动作丢掉——长按只算按住，不产生跳转。
-+    @State private var longPressAt: Date?
-+    @State private var showPlaybackQueue = false
-+
-+    var body: some View {
-+        playerBarSurface
-+            .background {
-+                // 胶囊里封面和控制按钮之外的留白，也算「轻点一次进入」，
-+                // 免得点了条子却没反应。
-+                Color.clear
-+                    .contentShape(Rectangle())
-+                    .onTapGesture { openNowPlayingIfShortTap() }
-+            }
-+            .simultaneousGesture(
-+                LongPressGesture(minimumDuration: 0.4)
-+                    .onEnded { _ in longPressAt = Date() }
-+            )
-+            .simultaneousGesture(expandGesture)
-+            .sheet(isPresented: $showPlaybackQueue) {
-+                IOSPlaybackQueueView()
-+                    .modifier(OfflinePlaybackAlert(player: player, onDownloads: {
-+                        showPlaybackQueue = false
-+                        openDestination(.downloaded)
-+                    }))
-+                    .modifier(MeteredDownloadAlert())
-+            }
-+    }
-+
-+    /// 轻点一次进入播放页；长按之后的那次抬手不算。
-+    private func openNowPlayingIfShortTap() {
-+        if let t = longPressAt, Date().timeIntervalSince(t) < 0.6 { return }
-+        longPressAt = nil
-+        showNowPlaying()
-+    }
-+
-+    @ViewBuilder
-+    private var playerBarSurface: some View {
-+        if presentation.drawsBackground {
-+            // Same surface as the tab bar pill so the two read as one glass family.
-+            //
-+            // No `.shadow` here: Liquid Glass is composited by the system in its
-+            // own layer, and a SwiftUI shadow is rebuilt from that layer's alpha.
-+            // When the now-playing zoom cover dismisses, the glass re-samples its
-+            // backdrop every frame, so the shadow drops and pops back — the black
-+            // halo the player bar had was flickering, not shading. The tab pill
-+            // never had one; the blur and the hairline are the separation.
-+            content
-+                .frame(height: overlayHeight)
-+                .nativeGlassCapsule()
-+                .glassMorphID("player", in: morphNamespace)
-+                .overlay {
-+                    Capsule()
-+                        .strokeBorder(.white.opacity(colorScheme == .dark ? 0.08 : 0.22),
-+                                      lineWidth: 0.5)
-+                }
-+        } else {
-+            content
-+        }
-+    }
-+
+ private enum NowPlayingTransitionID {
+     static let surface = "now-playing-surface"
+ }
+@@ -1191,8 +1793,10 @@ struct IOSMiniPlayerBar: View {
+         }
+     }
+ 
 +    // imusic 1.4.3：恢复旧版小按钮（小一号、灰色、占宽收窄），
 +    // 歌名歌手区域变宽，不被控制按钮挤。
-+    private var content: some View {
+     private var content: some View {
+-        HStack(spacing: 4) {
 +        HStack(spacing: 2) {
-+            summarySlot
-+                .accessibilityIdentifier("mini-player-now-playing")
-+
-+
-+            if !presentation.isInline {
-+                // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
-+                Button(action: player.isFMMode ? player.fmTrash : player.previous) {
-+                    Image(systemName: player.isFMMode ? "trash" : "backward.fill")
+             summarySlot
+                 .accessibilityIdentifier("mini-player-now-playing")
+ 
+@@ -1201,9 +1805,9 @@ struct IOSMiniPlayerBar: View {
+                 // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
+                 Button(action: player.isFMMode ? player.fmTrash : player.previous) {
+                     Image(systemName: player.isFMMode ? "trash" : "backward.fill")
+-                        .font(.system(size: 19, weight: .heavy))
+-                        .foregroundStyle(.primary)
+-                        .frame(width: 44, height: 44)
 +                        .font(.system(size: 16, weight: .semibold))
 +                        .foregroundStyle(.secondary)
 +                        .frame(width: 34, height: 44)
-+                        .contentShape(Rectangle())
-+                }
-+                .buttonStyle(.pressable)
-+                .accessibilityLabel(player.isFMMode ? "不喜欢，换一首" : "上一首")
-+            }
-+
-+            Button(action: player.togglePlayPause) {
-+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                         .contentShape(Rectangle())
+                 }
+                 .buttonStyle(.pressable)
+@@ -1212,9 +1816,9 @@ struct IOSMiniPlayerBar: View {
+ 
+             Button(action: player.togglePlayPause) {
+                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+-                    .font(.system(size: 19, weight: .heavy))
+-                    .foregroundStyle(.primary)
+-                    .frame(width: 44, height: 44)
 +                    .font(.system(size: 16, weight: .semibold))
 +                    .foregroundStyle(.secondary)
 +                    .frame(width: 34, height: 44)
-+                    .contentShape(Rectangle())
-+            }
-+            .buttonStyle(.pressable)
-+            .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
-+
-+            if !presentation.isInline {
-+                Button(action: player.next) {
-+                    Image(systemName: "forward.fill")
+                     .contentShape(Rectangle())
+             }
+             .buttonStyle(.pressable)
+@@ -1223,9 +1827,9 @@ struct IOSMiniPlayerBar: View {
+             if !presentation.isInline {
+                 Button(action: player.next) {
+                     Image(systemName: "forward.fill")
+-                        .font(.system(size: 19, weight: .heavy))
+-                        .foregroundStyle(.primary)
+-                        .frame(width: 44, height: 44)
 +                        .font(.system(size: 16, weight: .semibold))
 +                        .foregroundStyle(.secondary)
 +                        .frame(width: 34, height: 44)
-+                        .contentShape(Rectangle())
-+                }
-+                .buttonStyle(.pressable)
-+                .accessibilityLabel("下一首")
-+
-+                Button {
-+                    showPlaybackQueue = true
-+                } label: {
-+                    Image(systemName: "list.bullet")
+                         .contentShape(Rectangle())
+                 }
+                 .buttonStyle(.pressable)
+@@ -1235,9 +1839,9 @@ struct IOSMiniPlayerBar: View {
+                     showPlaybackQueue = true
+                 } label: {
+                     Image(systemName: "list.bullet")
+-                        .font(.system(size: 18, weight: .heavy))
+-                        .foregroundStyle(.primary)
+-                        .frame(width: 44, height: 44)
 +                        .font(.system(size: 15, weight: .semibold))
 +                        .foregroundStyle(.secondary)
 +                        .frame(width: 34, height: 44)
-+                        .contentShape(Rectangle())
-+                }
-+                .buttonStyle(.pressable)
-+                .accessibilityLabel("播放列表")
-+                .accessibilityIdentifier("mini-player-queue")
-+            }
-+        }
+                         .contentShape(Rectangle())
+                 }
+                 .buttonStyle(.pressable)
+@@ -1245,8 +1849,8 @@ struct IOSMiniPlayerBar: View {
+                 .accessibilityIdentifier("mini-player-queue")
+             }
+         }
+-        .padding(.leading, 12)
+-        .padding(.trailing, 6)
 +        .padding(.leading, 8)
 +        .padding(.trailing, 4)
-+        .padding(.vertical, 4)
-+        .frame(maxWidth: .infinity)
-+    }
-+
-+    private var summarySlot: some View {
-+        Button(action: openNowPlayingIfShortTap) {
-+            trackSummary(for: player.currentTrack)
-+        }
-+        .buttonStyle(.plain)
-+        .frame(height: artworkSize)
-+        .accessibilityLabel(nowPlayingAccessibilityLabel)
-+        .accessibilityHint("打开正在播放")
-+    }
-+
-+    private func trackSummary(for track: Track?) -> some View {
-+        HStack(alignment: .top, spacing: 8) {
-+            CachedAsyncImage(url: track?.album.picUrl?.resizedImageURL(128))
-+                .frame(
-+                    width: artworkSize,
-+                    height: artworkSize
-+                )
-+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
-+                .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
-+
-+            VStack(alignment: .leading, spacing: metadataSpacing) {
-+                Text(track?.name ?? "")
-+                    .font(titleFont)
-+                    .foregroundStyle(.primary)
-+                    .lineLimit(1)
-+
-+                Text(track?.artistNames ?? "")
-+                    .font(artistFont)
-+                    .foregroundStyle(.secondary)
-+                    .lineLimit(1)
-+            }
-+            .frame(maxWidth: .infinity, alignment: .topLeading)
-+        }
-+        .contentShape(Rectangle())
-+        .frame(maxWidth: .infinity, alignment: .leading)
-+        .opacity(track == nil ? 0 : 1)
-+    }
-+
-+    private var artworkSize: CGFloat {
-+        presentation.isInline ? 28 : 32
-+    }
-+
-+    private var titleFont: Font {
-+        .system(size: presentation.isInline ? 10 : 13, weight: .semibold)
-+    }
-+
-+    private var artistFont: Font {
-+        .system(size: presentation.isInline ? 8 : 10)
-+    }
-+
-+    private var metadataSpacing: CGFloat {
-+        presentation.isInline ? 2 : 3
-+    }
-+
-+    private var nowPlayingAccessibilityLabel: String {
-+        let title = player.currentTrack?.name ?? String(localized: "正在播放")
-+        guard let artist = player.currentTrack?.artistNames, !artist.isEmpty else {
-+            return title
-+        }
-+        return "\(title)，\(artist)"
-+    }
-+
-+    private var expandGesture: some Gesture {
-+        DragGesture(minimumDistance: 8)
-+            .onEnded { value in
-+                guard NowPlayingPresentationMetrics.shouldExpandFromMiniPlayer(
-+                    translation: value.translation.height,
-+                    predictedTranslation: value.predictedEndTranslation.height
-+                ) else { return }
-+                showNowPlaying()
-+            }
-+    }
-+
-+    private func showNowPlaying() {
-+        player.showNowPlaying = true
-+    }
-+}
-+
-+// MARK: - iOS Library View
-+
-+struct IOSLibraryView: View {
-+    @AppStorage("librarySearchButton") private var librarySearchButton = true
-+    @AppStorage("libraryGlass") private var libraryGlassOn = false
-+    @Binding var showLogin: Bool
-+    @EnvironmentObject private var account: AccountStore
-+    @ObservedObject private var extraAuth = ExtraPlatformAuthStore.shared
-+    @Environment(\.scenePhase) private var scenePhase
-+    @State private var hasUnreadMessages = false
-+    @State private var showQuickAccountPopover = false
-+    @AppStorage("libraryOrder") private var libraryOrder = "liked,daily,recents,collections,downloads,cloud,rank"
-+    @AppStorage("libraryShowsLiked") private var libraryShowsLiked = true
-+    @AppStorage("libraryShowsDaily") private var libraryShowsDaily = true
-+    @AppStorage("libraryShowsRecents") private var libraryShowsRecents = true
-+    @AppStorage("libraryShowsRank") private var libraryShowsRank = true
-+    @AppStorage("libraryShowsCollections") private var libraryShowsCollections = true
-+    @AppStorage("libraryShowsDownloads") private var libraryShowsDownloads = true
-+    @AppStorage("libraryShowsCloud") private var libraryShowsCloud = true
-+    @AppStorage("libraryShowsCreatedPlaylists") private var libraryShowsCreatedPlaylists = true
-+    @AppStorage("libraryShowsCollectedPlaylists") private var libraryShowsCollectedPlaylists = true
-+    @AppStorage("libraryShowsOtherAccountsPlaylists") private var libraryShowsOtherAccountsPlaylists = false
-+    @AppStorage("libraryHiddenOtherAccountScopes") private var libraryHiddenOtherAccountScopes = ""
-+    @StateObject private var otherAccountPlaylists = OtherAccountPlaylistsModel()
-+
-+    /// 其他账号歌单的缓存签名：只在这些值变化时才重新拉取。
-+    private var otherAccountsTaskKey: String {
-+        guard libraryShowsOtherAccountsPlaylists else { return "off" }
-+        let ids = PlaybackSources.shared.savedAccounts()
-+            .map { $0.key }
-+            .filter { $0 != activeAccountKey }
-+            .sorted()
-+        return "on|\(account.activePlatform.rawValue)|\(activeAccountKey ?? "-")|\(libraryHiddenOtherAccountScopes)|\(ids.joined(separator: ","))"
-+    }
-+
-+    /// 当前正在使用的账号键（只排除它本人；同平台的其他账号仍然会列出来）。
-+    private var activeAccountKey: String? {
-+        let platform = account.activePlatform
-+        let accountID: String?
-+        switch platform {
-+        case .netease: accountID = account.authenticatedAccountID.map(String.init)
-+        case .qq: accountID = qqAuth.isLoggedIn ? qqAuth.uin : nil
-+        case .kugou, .qishui, .bodian: accountID = extraAuth.activeAccountID
-+        }
-+        return OtherAccountPlaylistsModel.activeAccountKey(platform: platform, accountID: accountID)
-+    }
-+
-+    /// 当前账号自己的歌单 id。其他账号如果再列一次同一份歌单，就必须跳过：
-+    /// 同一个 Section 里出现两行相同 id，SwiftUI 会把行一起吞掉（表现为网易云歌单全没了）。
-+    private var ownPlaylistIDs: Set<Int> {
-+        Set(account.userPlaylists.map(\.id))
-+    }
-+
-+    private var ownQQPlaylistIDs: Set<String> {
-+        // 只有 QQ 是当前激活平台时，`qqAuth` 里的歌单才真的是「我自己」的。
-+        // 其它平台下 `qqAuth` 留着的是上一个 QQ 会话的残留，拿它的 id 去做排除，
-+        // 会把已保存 QQ 账号的歌单整段吞掉（表现为「创建的歌单里 QQ 的歌单全没了」）。
-+        guard account.activePlatform == .qq else { return [] }
-+        let created: [QQMusicAuth.PlaylistSummary] =
-+            (settings.showLikedInCreated ? (qqAuth.likedPlaylist.map { [$0] } ?? []) : []) + qqAuth.createdPlaylists
-+        return Set(created.map(\.id))
-+    }
-+
-+    /// 真正要插入「创建的歌单」的其他账号行（已剔除与自己重复的条目）。
-+    private var visibleOtherAccountPlaylists: [OtherAccountPlaylist] {
-+        guard libraryShowsOtherAccountsPlaylists else { return [] }
-+        return OtherAccountPlaylistsModel.excludingOwn(otherAccountPlaylists.playlists,
-+                                                       ownPlaylistIDs: ownPlaylistIDs,
-+                                                       ownPlatform: account.activePlatform)
-+    }
-+
-+    private var visibleOtherQQRows: [OtherAccountPlaylistsModel.QqRow] {
-+        guard libraryShowsOtherAccountsPlaylists else { return [] }
-+        return OtherAccountPlaylistsModel.excludingOwnQQ(otherAccountPlaylists.qqRows,
-+                                                         ownPlaylistIDs: ownQQPlaylistIDs)
-+    }
-+
-+    /// 其他账号歌单是否已有可展示的行（普通平台或 QQ）。
-+    private var hasOtherAccountRows: Bool {
-+        !visibleOtherAccountPlaylists.isEmpty || !visibleOtherQQRows.isEmpty
-+    }
-+
-+    /// 其他账号的歌单行要放进当前平台的「创建的歌单」里：主平台是 QQ 时放进 QQ 那一段，
-+    /// 其余情况放进网易云/其它平台那一段，保证同一份数据只出现一次。
-+    private var otherAccountRowsInNeteaseSection: Bool { account.activePlatform != .qq }
-+
-+    /// 创建板块和排序面板共用同一组条目。
-+    enum LibraryCreatedRow: Identifiable {
-+        case own(PlaylistSummary)
-+        case ownQQ(QQMusicAuth.PlaylistSummary)
-+        case other(OtherAccountPlaylist)
-+        case otherQQ(OtherAccountPlaylistsModel.QqRow)
-+
-+        var key: String {
-+            switch self {
-+            case .own(let p): return "self:\(p.id)"
-+            case .ownQQ(let p): return "qq:\(p.id)"
-+            case .other(let e): return "\(e.platform.rawValue):\(e.playlist.id)"
-+            case .otherQQ(let e): return "qq:\(e.accountID):\(e.playlist.id)"
-+            }
-+        }
-+        var id: String { key }
-+        var sortItem: NamedPlaylist {
-+            switch self {
-+            case .own(let p):
-+                return NamedPlaylist(id: key, name: p.name, trackCount: p.trackCount, coverURL: p.coverURL?.resizedImageURL(80))
-+            case .ownQQ(let p):
-+                return NamedPlaylist(id: key, name: p.name, trackCount: p.trackCount, coverURL: Self.qqCoverURL(p.coverURL))
-+            case .other(let e):
-+                return NamedPlaylist(id: key, name: e.playlist.name, trackCount: e.playlist.trackCount,
-+                                     source: e.platform.displayName, coverURL: e.playlist.coverURL?.resizedImageURL(80))
-+            case .otherQQ(let e):
-+                return NamedPlaylist(id: key, name: e.playlist.name, trackCount: e.playlist.trackCount,
-+                                     source: "QQ 音乐", coverURL: Self.qqCoverURL(e.playlist.coverURL))
-+            }
-+        }
-+
-+        private static func qqCoverURL(_ raw: String) -> URL? {
-+            raw.isEmpty ? nil : URL(string: raw)
-+        }
-+    }
-+
-+    private func createdRows(isQQ: Bool) -> [LibraryCreatedRow] {
-+        var rows: [LibraryCreatedRow]
-+        if isQQ {
-+            let own = (settings.showLikedInCreated ? (qqAuth.likedPlaylist.map { [$0] } ?? []) : []) + qqAuth.createdPlaylists
-+            rows = own.map { .ownQQ($0) }
-+        } else {
-+            rows = account.createdPlaylists.map { .own($0) }
-+        }
-+        rows += visibleOtherAccountPlaylists.map { .other($0) }
-+        rows += visibleOtherQQRows.map { .otherQQ($0) }
-+        return rows
-+    }
-+
-+    private func orderedCreatedRows(isQQ: Bool) -> [LibraryCreatedRow] {
-+        PlaylistOrderStore.ordered(createdRows(isQQ: isQQ), platform: isQQ ? "qq" : "netease", key: \.key)
-+    }
-+
-+    @ViewBuilder
-+    private func libraryCreatedRow(_ row: LibraryCreatedRow) -> some View {
-+        let item = row.sortItem
-+        switch row {
-+        case .own(let playlist):
-+            NavigationLink(value: Destination.createdPlaylist(playlist.id)) {
-+                libraryCreatedLabel(item)
-+                    .task(id: playlist.coverURL) { await ImageCache.shared.prefetch(playlist.coverURL?.resizedImageURL(512)) }
-+            }
-+        case .other(let entry):
-+            NavigationLink(value: Destination.createdPlaylist(entry.playlist.id)) {
-+                libraryCreatedLabel(item)
-+                    .task(id: entry.playlist.coverURL) { await ImageCache.shared.prefetch(entry.playlist.coverURL?.resizedImageURL(512)) }
-+            }
-+        case .ownQQ(let playlist):
-+            NavigationLink(value: Destination.createdQQPlaylist(playlist)) {
-+                libraryCreatedLabel(item)
-+            }
-+        case .otherQQ(let row):
-+            NavigationLink(value: Destination.createdQQSavedPlaylist(row)) {
-+                libraryCreatedLabel(item)
-+            }
-+        }
-+    }
-+
-+    @ScaledMetric(relativeTo: .body) private var libraryMusicSize: CGFloat = 17
-+
-+    private func libraryCreatedLabel(_ item: NamedPlaylist) -> some View {
-+        HStack(spacing: 12) {
-+            CachedAsyncImage(url: item.coverURL, animated: false)
-+                .frame(width: 40, height: 40)
-+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-+            VStack(alignment: .leading, spacing: 2) {
-+                Text(item.name).font(.subheadline).lineLimit(1)
-+                Group {
-+                    if let source = item.source { Text("\(item.trackCount) 首 · \(source)") }
-+                    else { Text("\(item.trackCount) 首") }
-+                }
-+                .font(.footnote)
-+                .foregroundStyle(.secondary)
-+                .lineLimit(1)
-+            }
-+        }
-+    }
-+
-+    /// “我的音乐”那一组行的顺序与开关，读的是设置里同一批 AppStorage 键。
-+    private var libraryRowOrder: [String] {
-+        let all = ["liked", "daily", "recents", "collections", "downloads", "cloud", "rank"]
-+        let order = libraryOrder.split(separator: ",").map(String.init)
-+        return all
-+            .sorted { (order.firstIndex(of: $0) ?? 99) < (order.firstIndex(of: $1) ?? 99) }
-+            .filter(libraryRowEnabled)
-+    }
-+
-+    private func libraryRowEnabled(_ key: String) -> Bool {
-+        switch key {
-+        case "liked": return libraryShowsLiked
-+        case "daily": return libraryShowsDaily
-+        case "recents": return libraryShowsRecents
-+        case "rank": return libraryShowsRank
-+        case "collections": return libraryShowsCollections
-+        case "downloads": return libraryShowsDownloads
-+        case "cloud": return libraryShowsCloud
-+        default: return true
-+        }
-+    }
-+
-+
-+    @ViewBuilder
-+    private func libraryRow(_ key: String) -> some View {
-+        switch key {
-+        case "liked":
-+            if let liked = account.likedSongsPlaylist {
-+                NavigationLink(value: Destination.playlist(liked.id)) {
-+                    Label {
-+                        Text("我喜欢的音乐")
-+                            .foregroundStyle(.primary)
-+                    } icon: {
-+                        Image(systemName: "heart.fill")
-+                            .foregroundStyle(Color(red: 1.0, green: 77 / 255, blue: 109 / 255))
-+                    }
-+                }
-+            }
-+        case "daily":
-+            if account.activePlatform != .qishui {
-+                NavigationLink(value: Destination.daily) {
-+                    Label("每日推荐", systemImage: "calendar")
-+                }
-+            }
-+        case "recents":
-+            NavigationLink(value: Destination.recents) {
-+                Label("最近播放", systemImage: "clock.fill")
-+            }
-+        case "rank":
-+            if account.activePlatform != .qishui && account.activePlatform != .bodian {
-+                NavigationLink(value: Destination.listeningRank) {
-+                    Label("听歌排行", systemImage: "chart.bar.xaxis")
-+                }
-+            }
-+        case "collections":
-+            NavigationLink(value: Destination.collections) {
-+                Label("我的收藏", systemImage: "star.fill")
-+            }
-+        case "downloads":
-+            NavigationLink(value: Destination.downloaded) {
-+                Label("我的下载", systemImage: "arrow.down.circle.fill")
-+            }
-+        case "cloud":
-+            if account.activePlatform == .netease || account.activePlatform == .kugou {
-+                NavigationLink(value: Destination.cloud) {
-+                    Label("音乐云盘", systemImage: "icloud.fill")
-+                }
-+            }
-+        default:
-+            EmptyView()
-+        }
-+    }
+         .padding(.vertical, 4)
+         .frame(maxWidth: .infinity)
+     }
+@@ -1602,160 +2206,6 @@ struct IOSLibraryView: View {
+         }
+     }
  
+-    private struct QuickAccountItem: Identifiable {
+-        let id: String
+-        let nickname: String
+-        let platformLabel: String
+-        let avatarURL: URL?
+-        let isActive: Bool
+-        /// 这份保存的登录已经被平台判成过期，需要在名字后面提示重新登录。
+-        var isExpired: Bool = false
+-        let onSelect: () -> Void
+-    }
+-
+-    private var quickAccountItems: [QuickAccountItem] {
+-        var items: [QuickAccountItem] = []
+-        for saved in account.savedAccounts {
+-            let isActive = account.hasAuthCookie && account.authenticatedAccountID == saved.id
+-            items.append(QuickAccountItem(
+-                id: "ne:\(saved.id)",
+-                nickname: saved.nickname.isEmpty ? "网易云账号" : saved.nickname,
+-                platformLabel: "网易云",
+-                avatarURL: saved.avatarUrl?.resizedImageURL(80),
+-                isActive: isActive,
+-                isExpired: AccountSessionHealth.isExpired(platform: .netease, id: String(saved.id)),
+-                onSelect: {
+-                    showQuickAccountPopover = false
+-                    guard !isActive else { return }
+-                    Task {
+-                        do {
+-                            try await account.switchSavedAccount(saved.id)
+-                        } catch {
+-                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
+-                        }
+-                    }
+-                }
+-            ))
+-        }
+-        for saved in qqAuth.savedAccounts {
+-            let isActive = !account.hasAuthCookie && qqAuth.isLoggedIn && qqAuth.uin == saved.id
+-            items.append(QuickAccountItem(
+-                id: "qq:\(saved.id)",
+-                nickname: saved.nickname.isEmpty ? "QQ音乐用户" : saved.nickname,
+-                platformLabel: "QQ 音乐",
+-                avatarURL: URL(string: saved.avatarURL),
+-                isActive: isActive,
+-                isExpired: AccountSessionHealth.isExpired(platform: .qq, id: saved.id),
+-                onSelect: {
+-                    showQuickAccountPopover = false
+-                    guard !isActive else { return }
+-                    Task {
+-                        do {
+-                            try await qqAuth.switchAccount(saved.id)
+-                            await qqAuth.refreshLibrary()
+-                            ToastCenter.shared.show("已切换至 QQ 音乐")
+-                        } catch {
+-                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
+-                        }
+-                    }
+-                }
+-            ))
+-        }
+-        for saved in extraAuth.savedAccounts {
+-            let isActive = !account.hasAuthCookie && !qqAuth.isLoggedIn && extraAuth.isLoggedIn && extraAuth.activeAccountID == saved.id
+-            items.append(QuickAccountItem(
+-                id: "ex:\(saved.id)",
+-                nickname: saved.nickname.isEmpty ? "\(saved.platform.displayName)用户" : saved.nickname,
+-                platformLabel: saved.platform.displayName,
+-                avatarURL: URL(string: saved.avatarURL),
+-                isActive: isActive,
+-                isExpired: AccountSessionHealth.isExpired(platform: saved.platform, id: saved.userID),
+-                onSelect: {
+-                    showQuickAccountPopover = false
+-                    guard !isActive else { return }
+-                    Task {
+-                        do {
+-                            try await extraAuth.switchAccount(saved.id)
+-                            ToastCenter.shared.show("已切换至 \(saved.platform.displayName)")
+-                        } catch {
+-                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
+-                        }
+-                    }
+-                }
+-            ))
+-        }
+-        return items.sorted { lhs, rhs in
+-            if lhs.isActive != rhs.isActive { return lhs.isActive }
+-            return false
+-        }
+-    }
+-
+-    @ViewBuilder
+-    private var quickAccountPopoverContent: some View {
+-        let content = VStack(spacing: 2) {
+-            if quickAccountItems.isEmpty {
+-                Text("暂无已登录账号")
+-                    .font(.system(size: 13))
+-                    .foregroundStyle(.secondary)
+-                    .frame(maxWidth: .infinity)
+-                    .padding(.vertical, 12)
+-            } else {
+-                ForEach(quickAccountItems) { item in
+-                    Button(action: item.onSelect) {
+-                        HStack(spacing: 10) {
+-                            if let avatarURL = item.avatarURL {
+-                                CachedAsyncImage(url: avatarURL, animated: false)
+-                                    .frame(width: 30, height: 30)
+-                                    .clipShape(Circle())
+-                            } else {
+-                                Image(systemName: "person.crop.circle.fill")
+-                                    .resizable()
+-                                    .scaledToFit()
+-                                    .frame(width: 30, height: 30)
+-                                    .foregroundStyle(.secondary)
+-                            }
+-                            VStack(alignment: .leading, spacing: 2) {
+-                                Text(item.nickname)
+-                                    .font(.system(size: 14, weight: .semibold))
+-                                    .foregroundStyle(.primary)
+-                                    .lineLimit(1)
+-                                if item.isExpired {
+-                                    Text("（登录过期，请重新登录）")
+-                                        .font(.system(size: 11))
+-                                        .foregroundStyle(.orange)
+-                                        .lineLimit(1)
+-                                }
+-                                Text(item.platformLabel)
+-                                    .font(.system(size: 11))
+-                                    .foregroundStyle(.secondary)
+-                                    .lineLimit(1)
+-                            }
+-                            Spacer(minLength: 4)
+-                            if item.isActive {
+-                                Image(systemName: "checkmark")
+-                                    .font(.system(size: 13, weight: .semibold))
+-                                    .foregroundStyle(Theme.accent)
+-                            }
+-                        }
+-                        .padding(.horizontal, 10)
+-                        .padding(.vertical, 9)
+-                        .frame(maxWidth: .infinity, alignment: .leading)
+-                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+-                    }
+-                    .buttonStyle(.plain)
+-                }
+-            }
+-        }
+-        .padding(6)
+-        .frame(width: 244)
+-
+-        if #available(iOS 16.4, *) {
+-            content.presentationCompactAdaptation(.popover)
+-        } else {
+-            content
+-        }
+-    }
+-
      @Environment(\.presentSettingsSheet) private var presentSettingsSheet
      @Environment(\.openSearch) private var openSearch
-@@ -1809,7 +2259,7 @@
+     @EnvironmentObject private var settings: SettingsManager
+@@ -1827,7 +2277,7 @@ struct IOSLibraryView: View {
                      }
                      .accessibilityLabel("快速切换账号")
                      .popover(isPresented: $showQuickAccountPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
@@ -1945,9 +1152,10 @@ diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Featur
                      // 私信入口只留给网易云：QQ 音乐那套顶栏不放私信。
                      if account.activePlatform == .netease {
 diff --git a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
+index 0a79593..80fb9d9 100644
 --- a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
-@@ -320,8 +320,12 @@
+@@ -323,8 +323,12 @@ struct QQPlaylistDetailView: View {
                  // 横屏交给 GradientCollectionPage 的导航栏定位键，右下角这颗收起来。
                  if !wide {
                      GeometryReader { geo in

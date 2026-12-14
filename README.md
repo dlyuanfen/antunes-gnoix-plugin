@@ -1,8 +1,18 @@
 # imusic — Antunes 的 Gnoix 插件版
 
 把 Anyu1014/Antunes（聚合音乐客户端：网易云 / QQ / 酷狗 / 汽水 / 波点）
-做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.4.3**。
+做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.5.0**。
 
+
+## 1.5.0 是什么
+
+跟随上游 Antunes **3.9**：动态封面（设置开启，播放页大封面
+动态播放，默认关）、Wi-Fi 与移动数据分开设音质、全局字体大小
+85%–135%、评论跨平台查看、分平台热搜、听歌排行合并本地记录、
+登录方式补齐、歌单页查找与横屏改进、歌词视图记忆，全部跟
+上游原样。imusic 底栏（小房子与播放栏同排等高、歌词在下整行
+宽、震动反馈、小号灰色按钮）、汽水简单宫格、插件 id 与登录
+数据继承不变。未经手机验证。
 
 ## 1.4.3 是什么
 
@@ -115,7 +125,7 @@ preroll 预热与 15ms 轮询换手（preroll 在尾巴 item 未 readyToPlay 时
 旧 imusic 1.1.0 的小房子胶囊、剪贴板登录转移、路径优先、汽水连播等
 改动**没有**带过来。插件 id 不变，旧版登录数据原样继承。
 
-## 补丁链（patches/KumoneCore/，按序套到 Antunes 3.8）
+## 补丁链（patches/KumoneCore/，按序套到 Antunes 3.9）
 
 | 补丁 | 作用 |
 |---|---|
@@ -129,7 +139,7 @@ preroll 预热与 15ms 轮询换手（preroll 在尾巴 item 未 readyToPlay 时
 ## 构建
 
 GitHub Actions（`.github/workflows/build-plugin.yml`）：
-平级 checkout 本仓库、Antunes（tag `3.8`）、Gnoix（main），
+平级 checkout 本仓库、Antunes（tag `3.9`）、Gnoix（main），
 按上表套补丁 + 拷桥接文件，XcodeGen 生成工程后 xcodebuild，
 产物 `Antunes.gnoixplugin`。
 
