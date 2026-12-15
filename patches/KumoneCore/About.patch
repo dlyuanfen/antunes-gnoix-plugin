@@ -11,6 +11,22 @@ index 1460a28..99d5390 100644
          item("其他已用", color: .gray.opacity(0.55))
          item("可用", color: .primary.opacity(0.12))
      }
+diff --git a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
+index 692912b..b963bfc 100644
+--- a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
++++ b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
+@@ -105,6 +105,11 @@ struct LocalPlaylistDetailView: View {
+     @State private var draftName = ""
+     @State private var draftDesc = ""
+ 
++    // imusic 修复上游 4.0：private 存储属性使 memberwise init 不可访问，显式提供
++    init(playlistID: String) {
++        self.playlistID = playlistID
++    }
++
+     private var playlist: LocalPlaylist? {
+         store.playlist(id: playlistID)
+     }
 diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Features/Pages/AboutView.swift
 index 5a97066..5d32143 100644
 --- a/Sources/Kumone/Features/Pages/AboutView.swift
