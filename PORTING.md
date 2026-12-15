@@ -142,7 +142,7 @@ android/                 # 1.9M，整个不要；app.js/app.css 只在 Android a
 3. `scripts/build-plugin.sh`：生成工程 → `xcodebuild -sdk iphoneos
    -destination generic/platform=iOS` 编 arm64（未签名）→
    `scripts/package-plugin.sh` 把 `AntunesPlugin.framework` +
-   `manifest.json` 打成 zip，改名 `Antunes.gnoixplugin`。
+   `manifest.json` 打成 zip，改名 `imusic.gnoixplugin`。
    GitHub Actions（`.github/workflows/build-plugin.yml`）做的就是同一套，
    只是前置的拉源码、打补丁也在工作流里。
 4. `scripts/validate-plugin.sh`：校验 manifest 字段与 `Info.plist` 的

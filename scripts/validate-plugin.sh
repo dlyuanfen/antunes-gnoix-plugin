@@ -2,7 +2,7 @@
 # 校验一个 .gnoixplugin：manifest 与 Info.plist 一致、framework 是 arm64 真机库、
 # 入口符号存在。macOS 上用 plutil / lipo / nm；Linux 上只做 zip + JSON 结构检查。
 set -eu
-PLUGIN="${1:-build/Antunes.gnoixplugin}"
+PLUGIN="${1:-build/imusic.gnoixplugin}"
 [ -f "$PLUGIN" ] || { echo "not found: $PLUGIN" >&2; exit 1; }
 
 TMP="$(mktemp -d)"
@@ -18,8 +18,8 @@ need = {"id": "antunes", "name": "imusic", "apiVersion": 1,
         "binaryPath": "AntunesPlugin.framework/AntunesPlugin"}
 for k, v in need.items():
     assert m.get(k) == v, f"manifest {k}: expected {v!r}, got {m.get(k)!r}"
-assert m.get("version") == "1.5.0", f"manifest version: expected 1.5.0, got {m.get('version')!r}"
-assert m.get("updateURL") == "https://api.github.com/repos/dlyuanfen/antunes-gnoix-plugin/releases/latest", \
+assert m.get("version") == "1.6.0", f"manifest version: expected 1.6.0, got {m.get('version')!r}"
+assert m.get("updateURL") == "https://raw.githubusercontent.com/dlyuanfen/antunes-gnoix-plugin/main/update.json", \
     f"manifest updateURL mismatch: {m.get('updateURL')!r}"
 print("manifest.json OK:", m["id"], m["version"])
 PY

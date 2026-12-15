@@ -1,5 +1,5 @@
 diff --git a/Sources/Kumone/Features/Detail/AlbumDetailView.swift b/Sources/Kumone/Features/Detail/AlbumDetailView.swift
-index 820a633..629e1de 100644
+index 5930b12..081c543 100644
 --- a/Sources/Kumone/Features/Detail/AlbumDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/AlbumDetailView.swift
 @@ -75,7 +75,7 @@ struct AlbumDetailView: View {
@@ -11,19 +11,6 @@ index 820a633..629e1de 100644
          #else
          portraitContents
              .navigationTitle(album?.name ?? String(localized: "专辑"))
-diff --git a/Sources/Kumone/Features/Detail/ArtistDetailView.swift b/Sources/Kumone/Features/Detail/ArtistDetailView.swift
-index a0a0a29..1dc9a0f 100644
---- a/Sources/Kumone/Features/Detail/ArtistDetailView.swift
-+++ b/Sources/Kumone/Features/Detail/ArtistDetailView.swift
-@@ -39,7 +39,7 @@ struct ArtistDetailView: View {
-                 }
-             }
-             .navigationBarTitleDisplayMode(.inline)
--            .background(Platform.windowBackgroundColor.ignoresSafeArea())
-+            .background { Platform.windowBackgroundColor.ignoresSafeArea() }
-             #else
-             portraitContents
-                 .navigationTitle(artist?.name ?? String(localized: "歌手"))
 diff --git a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift b/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
 index c03b2ad..f9ba110 100644
 --- a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
@@ -38,7 +25,7 @@ index c03b2ad..f9ba110 100644
          .preference(key: CoverFlowSurfacePreference.self, value: showsCoverFlow)
          .toolbarBackground(.hidden, for: .navigationBar)
 diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
-index 1dc77b3..9ced072 100644
+index dbfbd34..3759854 100644
 --- a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
 @@ -259,7 +259,7 @@ struct PlaylistDetailView: View {
@@ -66,7 +53,7 @@ index 1dc77b3..9ced072 100644
                          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                          .padding(.trailing, 16)
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
-index cbe8a77..b4e2210 100644
+index af1c40e..f438906 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
 @@ -1,5 +1,8 @@
@@ -78,7 +65,7 @@ index cbe8a77..b4e2210 100644
  
  #if os(iOS)
  public struct IOSMainWindow: View {
-@@ -402,122 +405,364 @@ public struct IOSMainWindow: View {
+@@ -424,122 +427,364 @@ public struct IOSMainWindow: View {
          }
      }
  
@@ -542,7 +529,7 @@ index cbe8a77..b4e2210 100644
      }
  
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
-@@ -1017,6 +1262,363 @@ private struct BottomBarSlot<Content: View>: View {
+@@ -1039,6 +1284,363 @@ private struct BottomBarSlot<Content: View>: View {
      }
  }
  
@@ -906,7 +893,7 @@ index cbe8a77..b4e2210 100644
  private enum NowPlayingTransitionID {
      static let surface = "now-playing-surface"
  }
-@@ -1191,8 +1793,10 @@ struct IOSMiniPlayerBar: View {
+@@ -1213,8 +1815,10 @@ struct IOSMiniPlayerBar: View {
          }
      }
  
@@ -918,7 +905,7 @@ index cbe8a77..b4e2210 100644
              summarySlot
                  .accessibilityIdentifier("mini-player-now-playing")
  
-@@ -1201,9 +1805,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1223,9 +1827,9 @@ struct IOSMiniPlayerBar: View {
                  // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
                  Button(action: player.isFMMode ? player.fmTrash : player.previous) {
                      Image(systemName: player.isFMMode ? "trash" : "backward.fill")
@@ -931,7 +918,7 @@ index cbe8a77..b4e2210 100644
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1212,9 +1816,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1234,9 +1838,9 @@ struct IOSMiniPlayerBar: View {
  
              Button(action: player.togglePlayPause) {
                  Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
@@ -944,7 +931,7 @@ index cbe8a77..b4e2210 100644
                      .contentShape(Rectangle())
              }
              .buttonStyle(.pressable)
-@@ -1223,9 +1827,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1245,9 +1849,9 @@ struct IOSMiniPlayerBar: View {
              if !presentation.isInline {
                  Button(action: player.next) {
                      Image(systemName: "forward.fill")
@@ -957,7 +944,7 @@ index cbe8a77..b4e2210 100644
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1235,9 +1839,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1257,9 +1861,9 @@ struct IOSMiniPlayerBar: View {
                      showPlaybackQueue = true
                  } label: {
                      Image(systemName: "list.bullet")
@@ -970,7 +957,7 @@ index cbe8a77..b4e2210 100644
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1245,8 +1849,8 @@ struct IOSMiniPlayerBar: View {
+@@ -1267,8 +1871,8 @@ struct IOSMiniPlayerBar: View {
                  .accessibilityIdentifier("mini-player-queue")
              }
          }
@@ -981,7 +968,7 @@ index cbe8a77..b4e2210 100644
          .padding(.vertical, 4)
          .frame(maxWidth: .infinity)
      }
-@@ -1602,160 +2206,6 @@ struct IOSLibraryView: View {
+@@ -1664,160 +2268,6 @@ struct IOSLibraryView: View {
          }
      }
  
@@ -1142,7 +1129,7 @@ index cbe8a77..b4e2210 100644
      @Environment(\.presentSettingsSheet) private var presentSettingsSheet
      @Environment(\.openSearch) private var openSearch
      @EnvironmentObject private var settings: SettingsManager
-@@ -1827,7 +2277,7 @@ struct IOSLibraryView: View {
+@@ -1893,7 +2343,7 @@ struct IOSLibraryView: View {
                      }
                      .accessibilityLabel("快速切换账号")
                      .popover(isPresented: $showQuickAccountPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {

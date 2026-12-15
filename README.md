@@ -1,8 +1,22 @@
 # imusic — Antunes 的 Gnoix 插件版
 
 把 Anyu1014/Antunes（聚合音乐客户端：网易云 / QQ / 酷狗 / 汽水 / 波点）
-做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.5.0**。
+做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.6.0**。
 
+
+## 1.6.0 是什么
+
+跟随上游 Antunes **4.0**：五平台聚合搜索（默认聚合、合并去重）、
+本地聚合歌单（跨平台混合、自定义封面简介、排序，iOS 可 iCloud
+同步）、跨平台收藏与加歌单（多匹配手动选）、Apple Music 风格
+播放器（设置开启，默认关）、设置搜索、允许与其他应用同时播放、
+歌手页渐变柔光、播放器手势与封面画质优化、汽水登录验证修复等，
+全部跟上游原样。上游新增的应用内更新已改指本仓库（插件版下载
+`imusic.gnoixplugin` 手动导入，不会更新成上游原版）；插件
+updateURL 换 raw 直链 `update.json`，不再吃 GitHub API 限流；
+下载文件名改为 `imusic.gnoixplugin`。imusic 底栏（小房子与播放栏
+同排等高、歌词在下整行宽、震动反馈、小号灰色按钮）、汽水简单
+宫格、插件 id 与登录数据继承不变。未经手机验证。
 
 ## 1.5.0 是什么
 
@@ -125,7 +139,7 @@ preroll 预热与 15ms 轮询换手（preroll 在尾巴 item 未 readyToPlay 时
 旧 imusic 1.1.0 的小房子胶囊、剪贴板登录转移、路径优先、汽水连播等
 改动**没有**带过来。插件 id 不变，旧版登录数据原样继承。
 
-## 补丁链（patches/KumoneCore/，按序套到 Antunes 3.9）
+## 补丁链（patches/KumoneCore/，按序套到 Antunes 4.0）
 
 | 补丁 | 作用 |
 |---|---|
@@ -133,15 +147,15 @@ preroll 预热与 15ms 轮询换手（preroll 在尾巴 item 未 readyToPlay 时
 | `QishuiFix.patch` | 汽水防崩+简单宫格：`Bundle.module`（插件里求值即 fatalError）改 `Bundle(for:)` 从 framework 根目录找验证 JS 与模式图标；汽水主页改简单宫格 |
 | `BeatNetFix.patch` | 上游 3.8 自动混音防崩：BeatNet 模型查找改 `Bundle(for:)`/`Bundle.main`/`Kumone_KumoneCore.bundle` 多路查找，不碰 `Bundle.module` |
 | `BottomSwap.patch` | 底部互换+导航折叠：`IOSMainWindow` 两块抽成 slot 函数、竖屏播放栏贴底、导航折叠为与播放栏齐平的小房子胶囊、向上弹出竖排胶囊（`FoldedNavSlot`，含账号切换入口）、clearance 按实际占位减小；`bottomOffset` 改 Theme 的 bottomMargin（6）避开宿主底栏；横屏不再锚物理屏幕底；两个歌单详情页定位按钮 clearance 取整组 chrome |
-| `About.patch` | 关于页作者/仓库/名字/版本来源；去掉上游交流群行；图标换系统符号（上游 AboutIcon 不在 framework 里） |
+| `About.patch` | 关于页作者/仓库/名字/版本来源；去掉上游交流群行；图标换系统符号（上游 AboutIcon 不在 framework 里）；上游 4.0 应用内更新改指本仓库、资产 `imusic.gnoixplugin`、版本读 framework Info.plist，raw `update.json` 兜底解码 |
 | `AntunesPluginBridge.swift` | 不是补丁：拷进 `Antunes/Sources/Kumone/`，在 KumoneCore 内部暴露存储注入/设置页/播放检查点/暂停 + 两个专辑详情构造器 |
 
 ## 构建
 
 GitHub Actions（`.github/workflows/build-plugin.yml`）：
-平级 checkout 本仓库、Antunes（tag `3.9`）、Gnoix（main），
+平级 checkout 本仓库、Antunes（tag `4.0`）、Gnoix（main），
 按上表套补丁 + 拷桥接文件，XcodeGen 生成工程后 xcodebuild，
-产物 `Antunes.gnoixplugin`。
+产物 `imusic.gnoixplugin`。
 
 构建设置铁律（Kmusic dlopen 教训）：
 `GnoixPluginKit` target `BUILD_LIBRARY_FOR_DISTRIBUTION=YES`、
@@ -150,7 +164,7 @@ GitHub Actions（`.github/workflows/build-plugin.yml`）：
 （xcodegen 忽略 `resources:` 键）。
 
 本地构建（需 Mac）：三个仓库平级放好、套完补丁后 `./scripts/build-plugin.sh`，
-校验 `./scripts/validate-plugin.sh build/Antunes.gnoixplugin`。
+校验 `./scripts/validate-plugin.sh build/imusic.gnoixplugin`。
 
 ## 许可
 

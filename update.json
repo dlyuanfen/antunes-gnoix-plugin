@@ -1,0 +1,10 @@
+{
+  "id": "antunes",
+  "name": "imusic",
+  "version": "1.5.0",
+  "apiVersion": 1,
+  "downloadURL": "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/download/v1.5.0/Antunes.gnoixplugin",
+  "sha256": "03caf1bd38742857501c9e3d6dcbd0d59f6dc9f26d853eb7c9681be93235a555",
+  "size": 11815687,
+  "changelog": "跟随上游 Antunes 3.9：动态封面、分网络音质、全局字体、跨平台评论、分平台热搜。"
+}

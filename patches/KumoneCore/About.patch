@@ -1,7 +1,22 @@
+diff --git a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
+index 1460a28..99d5390 100644
+--- a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
++++ b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
+@@ -23,7 +23,7 @@ struct StorageCapacityBar: View {
+ 
+     @ViewBuilder
+     private var legend: some View {
+-        item("Antunes", color: Theme.accent)
++        item("imusic", color: Theme.accent)
+         item("其他已用", color: .gray.opacity(0.55))
+         item("可用", color: .primary.opacity(0.12))
+     }
 diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Features/Pages/AboutView.swift
+index 5a97066..5d32143 100644
 --- a/Sources/Kumone/Features/Pages/AboutView.swift
 +++ b/Sources/Kumone/Features/Pages/AboutView.swift
-@@ -7,8 +7,11 @@
+@@ -9,8 +9,11 @@ struct AboutView: View {
+     #endif
  
      private var version: String {
 -        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
@@ -14,8 +29,9 @@ diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Feat
              return short
          }
          return "\(short) (\(build))"
-     }
-@@ -18,12 +21,17 @@
+@@ -19,16 +22,21 @@ struct AboutView: View {
+     var body: some View {
+         ScrollView {
              VStack(spacing: 0) {
 -                Image("AboutIcon")
 -                    .resizable()
@@ -42,13 +58,21 @@ diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Feat
 -                Text("Antunes")
 +                Text("imusic")
                      .font(.title3.weight(.semibold))
-@@ -36,15 +44,12 @@
+                 Text("随心而听的第三方聚合音乐客户端")
+                     .font(.subheadline)
+@@ -37,7 +45,7 @@ struct AboutView: View {
+                     .padding(.bottom, 20)
+ 
                  VStack(spacing: 0) {
 -                    infoRow(icon: "person.crop.circle", title: "作者", value: "Anyu")
 +                    infoRow(icon: "person.crop.circle", title: "作者", value: "dlyuanfen")
                      Divider().padding(.leading, 46)
                      infoRow(icon: "info.circle", title: "当前版本", value: version)
                      Divider().padding(.leading, 46)
+@@ -45,10 +53,7 @@ struct AboutView: View {
+                     actionRow(icon: "arrow.down.circle", title: "检查更新") { showsUpdate = true }
+                     Divider().padding(.leading, 46)
+                     #endif
 -                    linkRow(icon: "bubble.left.and.bubble.right",
 -                            title: "交流群", value: "Telegram", url: AboutView.communityURL)
 -                    Divider().padding(.leading, 46)
@@ -57,36 +81,23 @@ diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Feat
                      Divider().padding(.leading, 46)
                      actionRow(icon: "exclamationmark.shield", title: "查看完整免责声明") {
                          showsDisclaimer = true
-                     }
-                 }
-                 .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-@@ -69,5 +74,4 @@
+@@ -77,8 +82,7 @@ struct AboutView: View {
+         }
+     }
  
 -    static let repositoryURL = URL(string: "https://github.com/Anyu1014/Antunes")!
 -    static let communityURL = URL(string: "https://t.me/+uQ0220lWShpjYTE1")!
 +    static let repositoryURL = URL(string: "https://github.com/dlyuanfen/antunes-gnoix-plugin")!
  
      private func actionRow(icon: String, title: String, action: @escaping () -> Void) -> some View {
-@@ -130,3 +134,6 @@
+         Button(action: action) {
+@@ -140,3 +144,6 @@ struct AboutView: View {
          .padding(.vertical, 13)
      }
  }
 +
 +/// Bundle(for:) 的锚点：读插件 framework 的 Info.plist 版本号。
 +private final class AboutBundleMarker {}
-diff --git a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
-index 1460a28..99d5390 100644
---- a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
-+++ b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
-@@ -23,7 +23,7 @@ struct StorageCapacityBar: View {
- 
-     @ViewBuilder
-     private var legend: some View {
--        item("Antunes", color: Theme.accent)
-+        item("imusic", color: Theme.accent)
-         item("其他已用", color: .gray.opacity(0.55))
-         item("可用", color: .primary.opacity(0.12))
-     }
 diff --git a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift b/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
 index e342799..56fc7d6 100644
 --- a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
@@ -130,23 +141,128 @@ index 30173c6..ea6b454 100644
          Clause(id: 6, title: "下载与缓存",
                 body: "下载与缓存的内容仅供你在本机离线收听，不得传播、分享或用于商业用途。会员到期或版权变更后，请删除相应内容。缓存清理可在「存储空间」里完成。"),
          Clause(id: 7, title: "用途与许可",
-diff --git a/Sources/Kumone/Features/Pages/StorageSpaceView.swift b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
-index 2089eb4..f404cc4 100644
---- a/Sources/Kumone/Features/Pages/StorageSpaceView.swift
-+++ b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
-@@ -48,7 +48,7 @@ struct StorageSpaceView: View {
-             }
+diff --git a/Sources/Kumone/Features/Pages/MobileUpdate.swift b/Sources/Kumone/Features/Pages/MobileUpdate.swift
+index 41dd52b..f16398a 100644
+--- a/Sources/Kumone/Features/Pages/MobileUpdate.swift
++++ b/Sources/Kumone/Features/Pages/MobileUpdate.swift
+@@ -14,8 +14,12 @@ private struct MobileRelease: Decodable {
+     let tag_name: String
+     let body: String?
+     let assets: [Asset]
+-    static let releases = "https://github.com/Anyu1014/Antunes/releases/"
+-    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
++    // imusic：更新源必须是自己的仓库，不能让用户更新成上游原版。
++    // 插件版走 antunes-gnoix-plugin 的 Release，资产是 .gnoixplugin；
++    // 当前版本读插件 framework 的 Info.plist（Bundle.main 是宿主 Gnoix）。
++    static let releases = "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/"
++    static let current = Bundle(for: MobileUpdateBundleMarker.self)
++        .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+     static let ignoredKey = "mobileUpdates.ignored"
+     var version: String { tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name }
+     var notes: String {
+@@ -23,7 +27,7 @@ private struct MobileRelease: Decodable {
+         return body
+     }
+     var ipa: Asset? {
+-        assets.first { $0.name == "Antunes-\(version).ipa" && $0.size > 0 && ($0.state ?? "uploaded") == "uploaded" }
++        assets.first { $0.name == "imusic.gnoixplugin" && $0.size > 0 && ($0.state ?? "uploaded") == "uploaded" }
+     }
+     var newer: Bool {
+         let remote = version.split(separator: ".").map { Int($0) ?? 0 }
+@@ -37,14 +41,27 @@ private struct MobileRelease: Decodable {
+     }
  
-             Section {
--                LabeledContent(model.snapshot?.partial == true ? String(localized: "已统计的 Antunes 占用") : String(localized: "Antunes 占用")) {
-+                LabeledContent(model.snapshot?.partial == true ? String(localized: "已统计的 imusic 占用") : String(localized: "imusic 占用")) {
-                     Text(model.snapshot.map { format($0.appBytes) } ?? "—")
-                         .font(.body.weight(.semibold)).monospacedDigit()
-                 }
+     static func latest() async throws -> MobileRelease {
+-        for endpoint in ["https://api.github.com/repos/Anyu1014/Antunes/releases/latest",
+-                         releases + "latest/download/update.json"] {
++        // 第二个端点是仓库根的 update.json（raw 直链，不吃 GitHub API
++        // 未认证限流）；格式与 Release API 不同，decode 失败时按
++        // update.json 的字段再解一次。
++        for endpoint in ["https://api.github.com/repos/dlyuanfen/antunes-gnoix-plugin/releases/latest",
++                         "https://raw.githubusercontent.com/dlyuanfen/antunes-gnoix-plugin/main/update.json"] {
+             do {
+                 let request = URLRequest(url: URL(string: endpoint)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+                 let (data, response) = try await URLSession.shared.data(for: request)
+                 guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https",
+                       data.count <= 2_097_152 else { continue }
+-                let release = try JSONDecoder().decode(Self.self, from: data)
++                let release: MobileRelease
++                if let decoded = try? JSONDecoder().decode(Self.self, from: data) {
++                    release = decoded
++                } else if let manifest = try? JSONDecoder().decode(UpdateManifest.self, from: data) {
++                    release = MobileRelease(
++                        tag_name: "v" + manifest.version,
++                        body: manifest.changelog,
++                        assets: [Asset(name: "imusic.gnoixplugin", size: manifest.size,
++                                       digest: manifest.sha256.map { "sha256:" + $0 },
++                                       state: "uploaded")])
++                } else { continue }
+                 guard release.tag_name.range(of: #"^v?[0-9]{1,9}(\.[0-9]{1,9}){1,3}$"#,
+                                              options: .regularExpression) != nil else { continue }
+                 return release
+@@ -73,6 +90,17 @@ private struct MobileRelease: Decodable {
+     }
+ }
+ 
++/// 仓库根 update.json 的格式（与 Gnoix 插件更新清单共用一份）。
++private struct UpdateManifest: Decodable {
++    let version: String
++    let sha256: String?
++    let size: Int64
++    let changelog: String?
++}
++
++/// Bundle(for:) 的锚点：插件里读 framework 的版本号。
++private final class MobileUpdateBundleMarker {}
++
+ private final class IPAProgress: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+     let size: Int64
+     let report: @Sendable (Double) -> Void
+@@ -129,8 +157,8 @@ struct MobileUpdateSheet: View {
+             Image(systemName: "arrow.down.circle.fill").font(.largeTitle).foregroundStyle(Theme.accent)
+             if let file {
+                 Text("下载完成").font(.title2.bold())
+-                Text("将 IPA 分享给签名工具，或存储到「文件」后手动侧载。")
+-                ShareLink(item: file) { Text("导入签名工具或保存") }.buttonStyle(.borderedProminent)
++                Text("将插件包分享给 Gnoix，或存储到「文件」后在 Gnoix 设置里手动导入。")
++                ShareLink(item: file) { Text("导入 Gnoix 或保存") }.buttonStyle(.borderedProminent)
+             } else if let release, let asset = release.ipa,
+                       let url = URL(string: MobileRelease.releases + "download/" + release.tag_name + "/" + asset.name) {
+                 Text("发现新版本 \(release.version)").font(.title2.bold())
+@@ -144,18 +172,7 @@ struct MobileUpdateSheet: View {
+                     Text("正在下载 \(Int((progress ?? 0) * 100))%").monospacedDigit()
+                 } else {
+                     if let message { Text(message).font(.footnote) }
+-                    Button("下载 IPA 手动侧载") { downloading = true }.buttonStyle(.borderedProminent)
+-                    Button("通过 TrollStore 安装") {
+-                        var components = URLComponents(string: "apple-magnifier://install")
+-                        components?.queryItems = [URLQueryItem(name: "url", value: url.absoluteString)]
+-                        guard let link = components?.url else { return }
+-                        handingOff = true
+-                        UIApplication.shared.open(link) { success in
+-                            handingOff = false
+-                            if success { dismiss() }
+-                            else { message = "无法打开 TrollStore，请下载 IPA 手动侧载。" }
+-                        }
+-                    }
++                    Button("下载插件包手动导入") { downloading = true }.buttonStyle(.borderedProminent)
+                     Button("忽略此版本") {
+                         UserDefaults.standard.set(release.version, forKey: MobileRelease.ignoredKey)
+                         dismiss()
+@@ -178,7 +195,7 @@ struct MobileUpdateSheet: View {
+             do {
+                 let latest = try await MobileRelease.latest()
+                 if !latest.newer { message = "已是最新版本 \(MobileRelease.current)" }
+-                else if latest.ipa == nil { message = "新版本暂未提供 iOS 安装包。" }
++                else if latest.ipa == nil { message = "新版本暂未提供插件包。" }
+                 else { release = latest }
+             } catch { message = "无法获取最新版本，请稍后重试。" }
+         }
 diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
+index 1304fe1..017852b 100644
 --- a/Sources/Kumone/Features/Pages/SettingsView.swift
 +++ b/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -1225,7 +1263,7 @@ struct SettingsView: View {
+@@ -1468,7 +1468,7 @@ struct SettingsView: View {
                      HStack {
                          Text("关于")
                          Spacer()
@@ -154,4 +270,17 @@ diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/F
 +                        Text("imusic · \(appVersionAndBuild)")
                              .foregroundStyle(.secondary)
                      }
+                 }
+diff --git a/Sources/Kumone/Features/Pages/StorageSpaceView.swift b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
+index 806088a..1bfd25c 100644
+--- a/Sources/Kumone/Features/Pages/StorageSpaceView.swift
++++ b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
+@@ -51,7 +51,7 @@ struct StorageSpaceView: View {
+             }
+ 
+             Section {
+-                LabeledContent(model.snapshot?.partial == true ? String(localized: "已统计的 Antunes 占用") : String(localized: "Antunes 占用")) {
++                LabeledContent(model.snapshot?.partial == true ? String(localized: "已统计的 imusic 占用") : String(localized: "imusic 占用")) {
+                     Text(model.snapshot.map { format($0.appBytes) } ?? "—")
+                         .font(.body.weight(.semibold)).monospacedDigit()
                  }

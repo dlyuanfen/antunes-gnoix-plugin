@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 FRAMEWORK="${1:-build/xcodebuild/Build/Products/Release-iphoneos/AntunesPlugin.framework}"
-OUT="${2:-build/Antunes.gnoixplugin}"
+OUT="${2:-build/imusic.gnoixplugin}"
 
 [ -d "$FRAMEWORK" ] || { echo "framework not found: $FRAMEWORK" >&2; exit 1; }
 [ -f "$FRAMEWORK/AntunesPlugin" ] || { echo "framework binary missing in $FRAMEWORK" >&2; exit 1; }
