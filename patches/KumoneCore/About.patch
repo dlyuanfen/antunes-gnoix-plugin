@@ -12,10 +12,10 @@ index 1460a28..99d5390 100644
          item("可用", color: .primary.opacity(0.12))
      }
 diff --git a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
-index 692912b..b963bfc 100644
+index 89187b5..1b14682 100644
 --- a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
-@@ -105,6 +105,11 @@ struct LocalPlaylistDetailView: View {
+@@ -223,6 +223,11 @@ struct LocalPlaylistDetailView: View {
      @State private var draftName = ""
      @State private var draftDesc = ""
  
@@ -158,7 +158,7 @@ index 30173c6..ea6b454 100644
                 body: "下载与缓存的内容仅供你在本机离线收听，不得传播、分享或用于商业用途。会员到期或版权变更后，请删除相应内容。缓存清理可在「存储空间」里完成。"),
          Clause(id: 7, title: "用途与许可",
 diff --git a/Sources/Kumone/Features/Pages/MobileUpdate.swift b/Sources/Kumone/Features/Pages/MobileUpdate.swift
-index 41dd52b..f16398a 100644
+index 624adb4..0ddd911 100644
 --- a/Sources/Kumone/Features/Pages/MobileUpdate.swift
 +++ b/Sources/Kumone/Features/Pages/MobileUpdate.swift
 @@ -14,8 +14,12 @@ private struct MobileRelease: Decodable {
@@ -216,7 +216,7 @@ index 41dd52b..f16398a 100644
                  guard release.tag_name.range(of: #"^v?[0-9]{1,9}(\.[0-9]{1,9}){1,3}$"#,
                                               options: .regularExpression) != nil else { continue }
                  return release
-@@ -73,6 +90,17 @@ private struct MobileRelease: Decodable {
+@@ -75,6 +92,17 @@ private struct MobileRelease: Decodable {
      }
  }
  
@@ -232,9 +232,9 @@ index 41dd52b..f16398a 100644
 +private final class MobileUpdateBundleMarker {}
 +
  private final class IPAProgress: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-     let size: Int64
-     let report: @Sendable (Double) -> Void
-@@ -129,8 +157,8 @@ struct MobileUpdateSheet: View {
+     private let size: Int64
+     private let report: @Sendable (Double) -> Void
+@@ -222,8 +250,8 @@ struct MobileUpdateSheet: View {
              Image(systemName: "arrow.down.circle.fill").font(.largeTitle).foregroundStyle(Theme.accent)
              if let file {
                  Text("下载完成").font(.title2.bold())
@@ -245,7 +245,7 @@ index 41dd52b..f16398a 100644
              } else if let release, let asset = release.ipa,
                        let url = URL(string: MobileRelease.releases + "download/" + release.tag_name + "/" + asset.name) {
                  Text("发现新版本 \(release.version)").font(.title2.bold())
-@@ -144,18 +172,7 @@ struct MobileUpdateSheet: View {
+@@ -237,18 +265,7 @@ struct MobileUpdateSheet: View {
                      Text("正在下载 \(Int((progress ?? 0) * 100))%").monospacedDigit()
                  } else {
                      if let message { Text(message).font(.footnote) }
@@ -265,7 +265,7 @@ index 41dd52b..f16398a 100644
                      Button("忽略此版本") {
                          UserDefaults.standard.set(release.version, forKey: MobileRelease.ignoredKey)
                          dismiss()
-@@ -178,7 +195,7 @@ struct MobileUpdateSheet: View {
+@@ -270,7 +287,7 @@ struct MobileUpdateSheet: View {
              do {
                  let latest = try await MobileRelease.latest()
                  if !latest.newer { message = "已是最新版本 \(MobileRelease.current)" }
@@ -275,10 +275,10 @@ index 41dd52b..f16398a 100644
              } catch { message = "无法获取最新版本，请稍后重试。" }
          }
 diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
-index 1304fe1..017852b 100644
+index 8744e98..3bfa5d1 100644
 --- a/Sources/Kumone/Features/Pages/SettingsView.swift
 +++ b/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -1468,7 +1468,7 @@ struct SettingsView: View {
+@@ -1513,7 +1513,7 @@ struct SettingsView: View {
                      HStack {
                          Text("关于")
                          Spacer()

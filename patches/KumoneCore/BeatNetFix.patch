@@ -1,7 +1,8 @@
 diff --git a/Sources/Kumone/Core/Player/MeloMix/AutoMixAudioAnalyzer.swift b/Sources/Kumone/Core/Player/MeloMix/AutoMixAudioAnalyzer.swift
+index 87730d2..d4d6d65 100644
 --- a/Sources/Kumone/Core/Player/MeloMix/AutoMixAudioAnalyzer.swift
 +++ b/Sources/Kumone/Core/Player/MeloMix/AutoMixAudioAnalyzer.swift
-@@ -627,7 +627,20 @@
+@@ -627,7 +627,20 @@ actor AutoMixAudioAnalyzer {
          if let model {
              return model
          }

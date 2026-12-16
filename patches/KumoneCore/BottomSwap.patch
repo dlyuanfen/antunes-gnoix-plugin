@@ -12,10 +12,10 @@ index 5930b12..081c543 100644
          portraitContents
              .navigationTitle(album?.name ?? String(localized: "专辑"))
 diff --git a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift b/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
-index c03b2ad..f9ba110 100644
+index 6843979..37f6e2c 100644
 --- a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
 +++ b/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
-@@ -288,7 +288,7 @@ struct GradientCollectionPage<Tools: View, Rows: View>: View {
+@@ -292,7 +292,7 @@ struct GradientCollectionPage<Tools: View, Rows: View>: View {
                  .ignoresSafeArea(.container, edges: .top)
              }
          }
@@ -25,7 +25,7 @@ index c03b2ad..f9ba110 100644
          .preference(key: CoverFlowSurfacePreference.self, value: showsCoverFlow)
          .toolbarBackground(.hidden, for: .navigationBar)
 diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
-index dbfbd34..3759854 100644
+index 9e8f4e5..39dc5c3 100644
 --- a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
 @@ -259,7 +259,7 @@ struct PlaylistDetailView: View {
@@ -53,7 +53,7 @@ index dbfbd34..3759854 100644
                          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                          .padding(.trailing, 16)
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
-index af1c40e..f438906 100644
+index 7c7632c..1288521 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
 @@ -1,5 +1,8 @@
@@ -968,7 +968,7 @@ index af1c40e..f438906 100644
          .padding(.vertical, 4)
          .frame(maxWidth: .infinity)
      }
-@@ -1664,160 +2268,6 @@ struct IOSLibraryView: View {
+@@ -1724,160 +2328,6 @@ struct IOSLibraryView: View {
          }
      }
  
@@ -1129,7 +1129,7 @@ index af1c40e..f438906 100644
      @Environment(\.presentSettingsSheet) private var presentSettingsSheet
      @Environment(\.openSearch) private var openSearch
      @EnvironmentObject private var settings: SettingsManager
-@@ -1893,7 +2343,7 @@ struct IOSLibraryView: View {
+@@ -1954,7 +2404,7 @@ struct IOSLibraryView: View {
                      }
                      .accessibilityLabel("快速切换账号")
                      .popover(isPresented: $showQuickAccountPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
