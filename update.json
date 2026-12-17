@@ -1,10 +1,10 @@
 {
   "id": "antunes",
   "name": "imusic",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "apiVersion": 1,
-  "downloadURL": "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/download/v1.7.0/imusic.gnoixplugin",
-  "sha256": "f9202bafbcda12bfe9fd05ea3198f710b47c888392040aad9f1caa6d1f6237dd",
-  "size": 12964817,
-  "changelog": "跟随上游 Antunes 4.1：全平台收藏、播放器底部常用功能管理、平台主题色、歌词滚动重做、修复更新下载进度。"
+  "downloadURL": "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/download/v1.7.1/imusic.gnoixplugin",
+  "sha256": "4d43ca7449785eca057f6725b87ce30c11274dd29c0a09286c80880705f16580",
+  "size": 12979682,
+  "changelog": "跟上上游 Antunes 4.1 后续修复：跨平台收藏误匹配与红心不同步、本地聚合歌单保存、iCloud 歌单合并、聚合搜索超时、更新下载强制校验 sha256。"
 }
