@@ -53,7 +53,7 @@ index 6d633ad..37969e8 100644
                          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                          .padding(.trailing, 16)
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
-index a041c0c..3a8dadd 100644
+index 3aee659..0e2edee 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
 @@ -1,5 +1,8 @@
@@ -65,7 +65,7 @@ index a041c0c..3a8dadd 100644
  
  #if os(iOS)
  public struct IOSMainWindow: View {
-@@ -426,122 +429,366 @@ public struct IOSMainWindow: View {
+@@ -457,122 +460,366 @@ public struct IOSMainWindow: View {
          }
      }
  
@@ -73,7 +73,7 @@ index a041c0c..3a8dadd 100644
 -    private func customTabContent(size: CGSize) -> some View {
 -        Group {
 -            let isLandscape = size.width > size.height && size.width >= 500
--            let hasTrack = player.hasCurrentTrack
+-            let hasTrack = (player.miniPlayerTrack != nil)
 -            let showsBottomBar = showsBottomNavigation || (lyricsOpen && hasTrack)
 -            let playerOnly = hasTrack && !showsBottomBar
 -            let horizontal = isLandscape && hasTrack && showsBottomBar
@@ -181,7 +181,7 @@ index a041c0c..3a8dadd 100644
 +    /// 尺寸从偏好值里补进来；为 0 时按竖屏排版（此时不选横屏布局，避免闪一下再摆正）。
 +    private func customTabContent(size: CGSize) -> some View {
 +        let isLandscape: Bool = size.width > size.height && size.width >= 500
-+        let hasTrack: Bool = player.hasCurrentTrack
++        let hasTrack: Bool = player.miniPlayerTrack != nil
 +        let showsBottomBar: Bool = showsBottomNavigation || (lyricsOpen && hasTrack)
 +        let playerOnly: Bool = hasTrack && !showsBottomBar
 +        let horizontal: Bool = isLandscape && hasTrack && showsBottomBar
@@ -265,7 +265,7 @@ index a041c0c..3a8dadd 100644
 +        return Group {
 +            customTabRoot(metrics)
 +        }
-+        .animation(AppAnimation.standard, value: player.hasCurrentTrack)
++        .animation(player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
 +    }
 +
 +    private func customTabRoot(_ metrics: CustomTabMetrics) -> some View {
@@ -484,8 +484,13 @@ index a041c0c..3a8dadd 100644
 -                // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
 -                .ignoresSafeArea(.keyboard, edges: .bottom)
 -                .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [])
+-            }
+-            // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
+-            // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
+-            .background(pageBackground(activeTab).ignoresSafeArea())
 +                .transition(.move(edge: .bottom).combined(with: .opacity))
-+        }
+         }
+-        .animation(player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
 +    }
 +
 +    @ViewBuilder
@@ -504,13 +509,9 @@ index a041c0c..3a8dadd 100644
 +                              // 容器里才会互相吸；容器由外层统一提供。
 +                              wrapsGlassContainer: !horizontal)
 +                }
-             }
--            // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
--            // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
--            .background(pageBackground(activeTab).ignoresSafeArea())
++            }
 +            .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
-         }
--        .animation(AppAnimation.standard, value: player.hasCurrentTrack)
++        }
 +    }
 +
 +    // imusic 1.4.1：竖屏导航折叠后，歌词条在播放栏下面单独占一排，整行宽。
@@ -531,7 +532,7 @@ index a041c0c..3a8dadd 100644
      }
  
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
-@@ -1089,6 +1336,363 @@ private struct BottomBarSlot<Content: View>: View {
+@@ -1133,6 +1380,363 @@ private struct BottomBarSlot<Content: View>: View {
      }
  }
  
@@ -895,7 +896,7 @@ index a041c0c..3a8dadd 100644
  private enum NowPlayingTransitionID {
      static let surface = "now-playing-surface"
  }
-@@ -1398,8 +2002,10 @@ struct IOSMiniPlayerBar: View {
+@@ -1445,8 +2049,10 @@ struct IOSMiniPlayerBar: View {
          }
      }
  
@@ -907,7 +908,7 @@ index a041c0c..3a8dadd 100644
              summarySlot
                  .accessibilityIdentifier("mini-player-now-playing")
  
-@@ -1408,9 +2014,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1455,9 +2061,9 @@ struct IOSMiniPlayerBar: View {
                  // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
                  Button(action: player.isFMMode ? player.fmTrash : player.previous) {
                      Image(systemName: player.isFMMode ? "trash" : "backward.fill")
@@ -920,7 +921,7 @@ index a041c0c..3a8dadd 100644
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1419,9 +2025,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1466,9 +2072,9 @@ struct IOSMiniPlayerBar: View {
  
              Button(action: player.togglePlayPause) {
                  Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
@@ -933,7 +934,7 @@ index a041c0c..3a8dadd 100644
                      .contentShape(Rectangle())
              }
              .buttonStyle(.pressable)
-@@ -1430,9 +2036,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1477,9 +2083,9 @@ struct IOSMiniPlayerBar: View {
              if !presentation.isInline {
                  Button(action: player.next) {
                      Image(systemName: "forward.fill")
@@ -946,7 +947,7 @@ index a041c0c..3a8dadd 100644
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1442,9 +2048,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1489,9 +2095,9 @@ struct IOSMiniPlayerBar: View {
                      showPlaybackQueue = true
                  } label: {
                      Image(systemName: "list.bullet")
@@ -959,7 +960,7 @@ index a041c0c..3a8dadd 100644
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1452,8 +2058,8 @@ struct IOSMiniPlayerBar: View {
+@@ -1499,8 +2105,8 @@ struct IOSMiniPlayerBar: View {
                  .accessibilityIdentifier("mini-player-queue")
              }
          }
@@ -970,7 +971,7 @@ index a041c0c..3a8dadd 100644
          .padding(.vertical, 4)
          .frame(maxWidth: .infinity)
      }
-@@ -1913,160 +2519,6 @@ struct IOSLibraryView: View {
+@@ -1960,160 +2566,6 @@ struct IOSLibraryView: View {
          }
      }
  
@@ -1131,7 +1132,7 @@ index a041c0c..3a8dadd 100644
      @Environment(\.presentSettingsSheet) private var presentSettingsSheet
      @Environment(\.openSearch) private var openSearch
      @EnvironmentObject private var settings: SettingsManager
-@@ -2153,7 +2605,7 @@ struct IOSLibraryView: View {
+@@ -2200,7 +2652,7 @@ struct IOSLibraryView: View {
                      }
                      .accessibilityLabel("快速切换账号")
                      .popover(isPresented: $showQuickAccountPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
