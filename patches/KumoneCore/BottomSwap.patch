@@ -25,19 +25,19 @@ index 6843979..37f6e2c 100644
          .preference(key: CoverFlowSurfacePreference.self, value: showsCoverFlow)
          .toolbarBackground(.hidden, for: .navigationBar)
 diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
-index 9e8f4e5..39dc5c3 100644
+index 6d633ad..37969e8 100644
 --- a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
-@@ -259,7 +259,7 @@ struct PlaylistDetailView: View {
+@@ -316,7 +316,7 @@ struct PlaylistDetailView: View {
          .navigationBarTitleDisplayMode(.inline)
          .toolbarBackground(showsGradient ? .hidden : .automatic, for: .navigationBar)
          .progressiveTopBarInLandscape()
 -        .background(Platform.windowBackgroundColor.ignoresSafeArea())
 +        .background { Platform.windowBackgroundColor.ignoresSafeArea() }
          .scrollDismissesKeyboard(.interactively)
-         #endif
-     }
-@@ -428,8 +428,12 @@ struct PlaylistDetailView: View {
+         .sheet(isPresented: $showPlaylistActionSettings) {
+             PlaylistActionSettingsSheet(
+@@ -504,8 +504,12 @@ struct PlaylistDetailView: View {
              // 免得同一页出现两个入口。
              if landscapeLeftWidth == nil {
                  GeometryReader { geo in
@@ -53,7 +53,7 @@ index 9e8f4e5..39dc5c3 100644
                          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                          .padding(.trailing, 16)
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
-index e022c2f..f7715f4 100644
+index a041c0c..3a8dadd 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
 +++ b/Sources/Kumone/Features/IOSMainWindow.swift
 @@ -1,5 +1,8 @@
@@ -65,7 +65,7 @@ index e022c2f..f7715f4 100644
  
  #if os(iOS)
  public struct IOSMainWindow: View {
-@@ -424,122 +427,364 @@ public struct IOSMainWindow: View {
+@@ -426,122 +429,366 @@ public struct IOSMainWindow: View {
          }
      }
  
@@ -116,6 +116,7 @@ index e022c2f..f7715f4 100644
 +        let foldedPlayerWidth: CGFloat?
 +        let clearance: CGFloat
 +        let chromeBottomPadding: CGFloat
++        let pageWidth: CGFloat
 +
 +        var layout: AnyLayout {
 +            if horizontal {
@@ -136,13 +137,13 @@ index e022c2f..f7715f4 100644
 -                Color.clear
 -                    .background(pageBackground(activeTab))
 -                if settings.showHome {
--                    page(.home) { tabStack(.home) { HomeView() } }
+-                    page(.home, width: size.width) { tabStack(.home) { HomeView() } }
 -                }
 -                if settings.showExplore {
--                    page(.explore) { tabStack(.explore) { ExploreView() } }
+-                    page(.explore, width: size.width) { tabStack(.explore) { ExploreView() } }
 -                }
 -                if settings.showFM {
--                    page(.fm) { tabStack(.fm) { FMView() } }
+-                    page(.fm, width: size.width) { tabStack(.fm) { FMView() } }
 +    private static func customTabChromeHeight(horizontal: Bool,
 +                                              hasTrack: Bool,
 +                                              showsBottomBar: Bool,
@@ -165,12 +166,12 @@ index e022c2f..f7715f4 100644
 +                    height += Theme.Layout.FloatingChrome.miniPlayerHeight
                  }
 -                if settings.showSearch {
--                    page(.search) { tabStack(.search) { SearchView(query: "") } }
+-                    page(.search, width: size.width) { tabStack(.search) { SearchView(query: "") } }
 +            } else {
 +                if hasTrack {
 +                    height += Theme.Layout.FloatingChrome.barSpacing
                  }
--                page(.library) { tabStack(.library) { IOSLibraryView(showLogin: $showLogin) } }
+-                page(.library, width: size.width) { tabStack(.library) { IOSLibraryView(showLogin: $showLogin) } }
 +                height += barHeight
              }
 +        }
@@ -257,7 +258,8 @@ index e022c2f..f7715f4 100644
 +            foldedNav: foldedNav,
 +            foldedPlayerWidth: foldedPlayerWidth,
 +            clearance: clearance,
-+            chromeBottomPadding: chromeBottomPadding
++            chromeBottomPadding: chromeBottomPadding,
++            pageWidth: size.width
 +        )
 +
 +        return Group {
@@ -267,7 +269,7 @@ index e022c2f..f7715f4 100644
 +    }
 +
 +    private func customTabRoot(_ metrics: CustomTabMetrics) -> some View {
-+        customTabPages
++        customTabPages(width: metrics.pageWidth)
              // 顶栏靠这个判断要不要换成渐进模糊；这里只取几何方向，和底栏
              // 的 `horizontal`（还要求有正在播放的歌）解耦。
              .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -326,25 +328,25 @@ index e022c2f..f7715f4 100644
 -                .padding(.horizontal, sideInset)
 -                // 横屏从屏幕底量 20pt，和竖屏的 34pt 安全区减去 14pt 一致。
 -                .padding(.bottom, isLandscape ? landscapeBottomInset : bottomOffset)
-+    private var customTabPages: some View {
++    private func customTabPages(width: CGFloat) -> some View {
 +        ZStack {
 +            // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
 +            // （见 `renderedTabs` 的注释），露出的也是页面同色而不是窗口白。
 +            Color.clear
 +                .background(pageBackground(activeTab))
 +            if settings.showHome {
-+                page(.home) { tabStack(.home) { HomeView() } }
++                page(.home, width: width) { tabStack(.home) { HomeView() } }
 +            }
 +            if settings.showExplore {
-+                page(.explore) { tabStack(.explore) { ExploreView() } }
++                page(.explore, width: width) { tabStack(.explore) { ExploreView() } }
 +            }
 +            if settings.showFM {
-+                page(.fm) { tabStack(.fm) { FMView() } }
++                page(.fm, width: width) { tabStack(.fm) { FMView() } }
 +            }
 +            if settings.showSearch {
-+                page(.search) { tabStack(.search) { SearchView(query: "") } }
++                page(.search, width: width) { tabStack(.search) { SearchView(query: "") } }
 +            }
-+            page(.library) { tabStack(.library) { IOSLibraryView(showLogin: $showLogin) } }
++            page(.library, width: width) { tabStack(.library) { IOSLibraryView(showLogin: $showLogin) } }
 +        }
 +    }
 +
@@ -529,7 +531,7 @@ index e022c2f..f7715f4 100644
      }
  
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
-@@ -1039,6 +1284,363 @@ private struct BottomBarSlot<Content: View>: View {
+@@ -1089,6 +1336,363 @@ private struct BottomBarSlot<Content: View>: View {
      }
  }
  
@@ -893,7 +895,7 @@ index e022c2f..f7715f4 100644
  private enum NowPlayingTransitionID {
      static let surface = "now-playing-surface"
  }
-@@ -1213,8 +1815,10 @@ struct IOSMiniPlayerBar: View {
+@@ -1398,8 +2002,10 @@ struct IOSMiniPlayerBar: View {
          }
      }
  
@@ -905,7 +907,7 @@ index e022c2f..f7715f4 100644
              summarySlot
                  .accessibilityIdentifier("mini-player-now-playing")
  
-@@ -1223,9 +1827,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1408,9 +2014,9 @@ struct IOSMiniPlayerBar: View {
                  // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
                  Button(action: player.isFMMode ? player.fmTrash : player.previous) {
                      Image(systemName: player.isFMMode ? "trash" : "backward.fill")
@@ -918,7 +920,7 @@ index e022c2f..f7715f4 100644
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1234,9 +1838,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1419,9 +2025,9 @@ struct IOSMiniPlayerBar: View {
  
              Button(action: player.togglePlayPause) {
                  Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
@@ -931,7 +933,7 @@ index e022c2f..f7715f4 100644
                      .contentShape(Rectangle())
              }
              .buttonStyle(.pressable)
-@@ -1245,9 +1849,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1430,9 +2036,9 @@ struct IOSMiniPlayerBar: View {
              if !presentation.isInline {
                  Button(action: player.next) {
                      Image(systemName: "forward.fill")
@@ -944,7 +946,7 @@ index e022c2f..f7715f4 100644
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1257,9 +1861,9 @@ struct IOSMiniPlayerBar: View {
+@@ -1442,9 +2048,9 @@ struct IOSMiniPlayerBar: View {
                      showPlaybackQueue = true
                  } label: {
                      Image(systemName: "list.bullet")
@@ -957,7 +959,7 @@ index e022c2f..f7715f4 100644
                          .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1267,8 +1871,8 @@ struct IOSMiniPlayerBar: View {
+@@ -1452,8 +2058,8 @@ struct IOSMiniPlayerBar: View {
                  .accessibilityIdentifier("mini-player-queue")
              }
          }
@@ -968,7 +970,7 @@ index e022c2f..f7715f4 100644
          .padding(.vertical, 4)
          .frame(maxWidth: .infinity)
      }
-@@ -1724,160 +2328,6 @@ struct IOSLibraryView: View {
+@@ -1913,160 +2519,6 @@ struct IOSLibraryView: View {
          }
      }
  
@@ -1129,20 +1131,20 @@ index e022c2f..f7715f4 100644
      @Environment(\.presentSettingsSheet) private var presentSettingsSheet
      @Environment(\.openSearch) private var openSearch
      @EnvironmentObject private var settings: SettingsManager
-@@ -1954,7 +2404,7 @@ struct IOSLibraryView: View {
+@@ -2153,7 +2605,7 @@ struct IOSLibraryView: View {
                      }
                      .accessibilityLabel("快速切换账号")
                      .popover(isPresented: $showQuickAccountPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
 -                        quickAccountPopoverContent
 +                        QuickAccountPopoverContent(isPresented: $showQuickAccountPopover)
                      }
+                     }
                      // 私信入口只留给网易云：QQ 音乐那套顶栏不放私信。
-                     if account.activePlatform == .netease {
 diff --git a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
-index 0a79593..80fb9d9 100644
+index 26c1b4f..084440c 100644
 --- a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
-@@ -323,8 +323,12 @@ struct QQPlaylistDetailView: View {
+@@ -382,8 +382,12 @@ struct QQPlaylistDetailView: View {
                  // 横屏交给 GradientCollectionPage 的导航栏定位键，右下角这颗收起来。
                  if !wide {
                      GeometryReader { geo in

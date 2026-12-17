@@ -1,8 +1,13 @@
 # imusic — Antunes 的 Gnoix 插件版
 
 把 Anyu1014/Antunes（聚合音乐客户端：网易云 / QQ / 酷狗 / 汽水 / 波点）
-做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.7.1**。
+做成 Gnoix 插件。插件 id `antunes`，显示名 **imusic**，当前版本 **1.8.0**。
 
+
+## 1.8.0 是什么
+
+跟随上游 Antunes **4.2**：锁屏全屏封面、跨平台收藏优化，
+全部跟上游原样。imusic 底栏与更新指向不变。
 
 ## 1.7.1 是什么
 
