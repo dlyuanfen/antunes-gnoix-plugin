@@ -1,8 +1,8 @@
 diff --git a/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift b/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
-index 917c413..cae07b5 100644
+index 4f44c92..3c85ec1 100644
 --- a/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
 +++ b/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
-@@ -106,11 +106,18 @@ final class QishuiPassportSession: NSObject, WKNavigationDelegate {
+@@ -119,11 +119,18 @@ final class QishuiPassportSession: NSObject, WKNavigationDelegate {
      ]
  
      static func bundledScript(_ name: String, sha256: String) throws -> String {
