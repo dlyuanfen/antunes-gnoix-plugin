@@ -1,5 +1,5 @@
 diff --git a/Sources/Kumone/Core/Storage/KumonePaths.swift b/Sources/Kumone/Core/Storage/KumonePaths.swift
-index 6a1881e..9051b7b 100644
+index 0468283..a2124e9 100644
 --- a/Sources/Kumone/Core/Storage/KumonePaths.swift
 +++ b/Sources/Kumone/Core/Storage/KumonePaths.swift
 @@ -1,7 +1,17 @@
@@ -20,7 +20,21 @@ index 6a1881e..9051b7b 100644
          #if DEBUG
          if let path = Bundle.main.object(forInfoDictionaryKey: "KumoneTestingDirectory") as? String {
              return URL(fileURLWithPath: path, isDirectory: true)
-@@ -44,6 +54,8 @@ enum KumonePaths {
+@@ -11,6 +21,13 @@ enum KumonePaths {
+             .appendingPathComponent("Kumone", isDirectory: true)
+     }
+ 
++    /// 离线镜像（「文件」可见副本）的根目录：系统 Documents。
++    /// 插件模式下是宿主 Gnoix 的 Documents，OfflineMirror 再拼 imusic
++    /// 命名空间子目录，不污染宿主目录。
++    static var documents: URL {
++        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
++    }
++
+     static var imageCache: URL {
+         #if DEBUG
+         if isOfflineUITest { return applicationSupport.appendingPathComponent("images", isDirectory: true) }
+@@ -51,6 +68,8 @@ enum KumonePaths {
      }
  
      static var storageRoots: [URL] {
@@ -30,7 +44,7 @@ index 6a1881e..9051b7b 100644
          #if os(iOS)
          // These are inside this app's sandbox, including preferences,
 diff --git a/Sources/Kumone/Core/Storage/OfflineMirror.swift b/Sources/Kumone/Core/Storage/OfflineMirror.swift
-index 1db288c..7481c93 100644
+index 1db288c..7a4a1a1 100644
 --- a/Sources/Kumone/Core/Storage/OfflineMirror.swift
 +++ b/Sources/Kumone/Core/Storage/OfflineMirror.swift
 @@ -11,9 +11,12 @@ import Foundation
@@ -43,7 +57,7 @@ index 1db288c..7481c93 100644
 +    /// 其他插件的同名文件夹相撞。
      static var root: URL? {
 -        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
++        KumonePaths.documents
 +            .appendingPathComponent("imusic", isDirectory: true)
      }
  
