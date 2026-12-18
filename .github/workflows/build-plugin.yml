@@ -39,11 +39,11 @@ jobs:
         with:
           path: antunes-gnoix-plugin
 
-      - name: Checkout Antunes 4.2
+      - name: Checkout Antunes 4.3
         uses: actions/checkout@v4
         with:
           repository: Anyu1014/Antunes
-          ref: "6c66839bd122288e0ad8cf68df84f666c0b945c3"
+          ref: "c21a04b220dfc3f64c0a63e1db0359bb132939e7"
           path: Antunes
 
       - name: Checkout Gnoix (PluginKit)
