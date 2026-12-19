@@ -12,7 +12,7 @@ index 1460a28..99d5390 100644
          item("可用", color: .primary.opacity(0.12))
      }
 diff --git a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
-index b734031..38e6ba4 100644
+index e56f098..0b2e723 100644
 --- a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
 @@ -223,6 +223,11 @@ struct LocalPlaylistDetailView: View {
@@ -115,10 +115,19 @@ index 5a97066..5d32143 100644
 +/// Bundle(for:) 的锚点：读插件 framework 的 Info.plist 版本号。
 +private final class AboutBundleMarker {}
 diff --git a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift b/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
-index e342799..56fc7d6 100644
+index f285df1..cb2f356 100644
 --- a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
 +++ b/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
-@@ -173,7 +173,7 @@ struct CustomSourcesSection: View {
+@@ -110,7 +110,7 @@ final class CustomSourcesPresentation: ObservableObject {
+ /// 设置 → 自定义音源（1:1 复刻 Coda：列表 + 状态绿点 + 延迟毫秒 + 5 项操作 + 免责声明）。
+ struct CustomSourcesSection: View {
+     @ObservedObject private var store = CustomSourceStore.shared
+-    @SceneStorage("settings.sourcesExpanded") private var expanded = false
++    @State private var expanded = false
+     @ObservedObject var presentation: CustomSourcesPresentation
+     @EnvironmentObject private var fileImporter: FilePicker
+     @Environment(\.openURL) private var openURL
+@@ -185,7 +185,7 @@ struct CustomSourcesSection: View {
                  #endif
              }
          } footer: {
@@ -275,10 +284,27 @@ index f510748..040962f 100644
              } catch { message = "无法获取最新版本，请稍后重试。" }
          }
 diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
-index 8744e98..3bfa5d1 100644
+index 246886e..83ed5ad 100644
 --- a/Sources/Kumone/Features/Pages/SettingsView.swift
 +++ b/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -1513,7 +1513,7 @@ struct SettingsView: View {
+@@ -54,14 +54,10 @@ import Combine
+ 
+ struct SettingsView: View {
+     @State private var searchText = ""
+-    @SceneStorage("settings.expandedGroups") private var savedGroups = ""
+-    private var expandedGroups: Set<String> {
+-        get { Set(savedGroups.split(separator: ",").map(String.init)) }
+-        nonmutating set { savedGroups = newValue.sorted().joined(separator: ",") }
+-    }
++    @State private var expandedGroups: Set<String> = []
+     #if os(iOS)
+     @StateObject private var scrollMemory = SettingsScrollMemory()
+-    @SceneStorage("settings.scrollY") private var scrollY = 0.0
++    @State private var scrollY = 0.0
+     #endif
+     @State private var playbackSourcesInfoPresented = false
+     #if os(iOS)
+@@ -1601,7 +1597,7 @@ struct SettingsView: View {
                      HStack {
                          Text("关于")
                          Spacer()
