@@ -1,10 +1,10 @@
 {
   "id": "antunes",
   "name": "imusic",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "apiVersion": 1,
-  "downloadURL": "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/download/v1.9.0/imusic.gnoixplugin",
-  "sha256": "4d612c78e846a6e927dd8fd790de0dbb60cb7755b620b636757ae53334c4083c",
-  "size": 13269031,
-  "changelog": "跟随上游 Antunes 4.3：离线曲库、热搜点歌。竖式底栏与 imusic 底栏冲突，不生效。"
+  "downloadURL": "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/download/v1.10.0/imusic.gnoixplugin",
+  "sha256": "11546d3ad8332bfc24161cf76b4a79c68ccd7d9ef1c4aa7c28ceb85a1a6e709f",
+  "size": 13613906,
+  "changelog": "跟随上游 Antunes 4.4：全局自建玻璃、横屏双栏播放页、多账号管理。"
 }
