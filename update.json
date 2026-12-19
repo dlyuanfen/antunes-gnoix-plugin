@@ -1,10 +1,10 @@
 {
   "id": "antunes",
   "name": "imusic",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "apiVersion": 1,
-  "downloadURL": "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/download/v1.10.0/imusic.gnoixplugin",
-  "sha256": "11546d3ad8332bfc24161cf76b4a79c68ccd7d9ef1c4aa7c28ceb85a1a6e709f",
-  "size": 13613906,
-  "changelog": "跟随上游 Antunes 4.4：全局自建玻璃、横屏双栏播放页、多账号管理。"
+  "downloadURL": "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/download/v1.10.1/imusic.gnoixplugin",
+  "sha256": "66fe2896fc14a147519080d19e76b2b70c043fb7f98cee80a1fce95c3e4c371b",
+  "size": 13613285,
+  "changelog": "修复设置页板块管理展开项在插件内点不开。"
 }
