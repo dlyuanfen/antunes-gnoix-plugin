@@ -12,10 +12,10 @@ index 1460a28..99d5390 100644
          item("可用", color: .primary.opacity(0.12))
      }
 diff --git a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
-index e56f098..0b2e723 100644
+index 56f142e..edd5db7 100644
 --- a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
-@@ -223,6 +223,11 @@ struct LocalPlaylistDetailView: View {
+@@ -244,6 +244,11 @@ struct LocalPlaylistDetailView: View {
      @State private var draftName = ""
      @State private var draftDesc = ""
  
@@ -284,10 +284,10 @@ index f510748..040962f 100644
              } catch { message = "无法获取最新版本，请稍后重试。" }
          }
 diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
-index 246886e..83ed5ad 100644
+index 12fc96d..3e6e927 100644
 --- a/Sources/Kumone/Features/Pages/SettingsView.swift
 +++ b/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -54,14 +54,10 @@ import Combine
+@@ -52,11 +52,7 @@ import Combine
  
  struct SettingsView: View {
      @State private var searchText = ""
@@ -298,13 +298,46 @@ index 246886e..83ed5ad 100644
 -    }
 +    @State private var expandedGroups: Set<String> = []
      #if os(iOS)
+     @AppStorage("carPlayEnabled") private var carPlayEnabled = false
      @StateObject private var scrollMemory = SettingsScrollMemory()
--    @SceneStorage("settings.scrollY") private var scrollY = 0.0
-+    @State private var scrollY = 0.0
-     #endif
-     @State private var playbackSourcesInfoPresented = false
+@@ -116,20 +112,15 @@ struct SettingsView: View {
+     @AppStorage("verticalTabBar") private var verticalTabBar = false
+ 
      #if os(iOS)
-@@ -1601,7 +1597,7 @@ struct SettingsView: View {
+-    @AppStorage("dualPlayerBar") private var dualPlayerBar = false
+-    private enum BottomBarStyle: Hashable { case sections, lyrics, safari, vertical, dual }
++    private enum BottomBarStyle: Hashable { case sections, lyrics, safari, vertical }
+ 
+     // Keep existing per-account choices and use the original keys for older clients.
+     private var bottomBarStyle: Binding<BottomBarStyle> {
+         Binding(get: {
+-            if dualPlayerBar { return .dual }
+             if verticalTabBar { return .vertical }
+             if #available(iOS 26.0, *), safariTabBar { return .safari }
+             return bottomBarLyrics ? .lyrics : .sections
+         }, set: { style in
+-            dualPlayerBar = style == .dual
+-            DualPlayback.shared.configure(dualPlayerBar)
+-            if style == .dual { return }
+             if style == .sections || style == .lyrics { bottomBarLyrics = style == .lyrics }
+             verticalTabBar = style == .vertical
+             safariTabBar = style == .safari
+@@ -909,14 +900,9 @@ struct SettingsView: View {
+                             Text("Safari底栏").tag(BottomBarStyle.safari)
+                         }
+                         Text("竖式底栏").tag(BottomBarStyle.vertical)
+-                        Text("双播放器底栏").tag(BottomBarStyle.dual)
+                     }
+                     .pickerStyle(.menu)
+                     .moveDisabled(true)
+-                    if dualPlayerBar {
+-                        Text("轻点一行选中播放器，长按右下角统一播放键可调节音量、平衡或互换主副。")
+-                            .font(.footnote).foregroundStyle(.secondary)
+-                    }
+                     Picker("底栏图标粗细", selection: $bottomBarIconWeight) {
+                         Text("细").tag("thin")
+                         Text("粗").tag("bold")
+@@ -1647,7 +1633,7 @@ struct SettingsView: View {
                      HStack {
                          Text("关于")
                          Spacer()
@@ -313,6 +346,15 @@ index 246886e..83ed5ad 100644
                              .foregroundStyle(.secondary)
                      }
                  }
+@@ -1924,7 +1910,7 @@ private final class SettingsScrollMemory: ObservableObject {
+ // Keep scroll writes local so a drag does not invalidate the entire settings form.
+ private struct SettingsScrollPosition: View {
+     let memory: SettingsScrollMemory
+-    @SceneStorage("settings.scrollY") private var scrollY = 0.0
++    @State private var scrollY = 0.0
+ 
+     var body: some View {
+         SettingsFormMarker(memory: memory, offset: $scrollY)
 diff --git a/Sources/Kumone/Features/Pages/StorageSpaceView.swift b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
 index 806088a..1bfd25c 100644
 --- a/Sources/Kumone/Features/Pages/StorageSpaceView.swift
@@ -326,3 +368,31 @@ index 806088a..1bfd25c 100644
                      Text(model.snapshot.map { format($0.appBytes) } ?? "—")
                          .font(.body.weight(.semibold)).monospacedDigit()
                  }
+diff --git a/Sources/Kumone/Features/Pages/VideoWallpaper.swift b/Sources/Kumone/Features/Pages/VideoWallpaper.swift
+index 2feb50d..e68b06a 100644
+--- a/Sources/Kumone/Features/Pages/VideoWallpaper.swift
++++ b/Sources/Kumone/Features/Pages/VideoWallpaper.swift
+@@ -1,5 +1,6 @@
+ #if os(iOS)
+ import SwiftUI
++import UIKit
+ import PhotosUI
+ import AVFoundation
+ import CoreTransferable
+@@ -171,7 +172,6 @@ struct WallpaperMovieSurface: UIViewRepresentable {
+     var play = true
+     var onReady: (() -> Void)?
+     var onFailure: (() -> Void)?
+-    @Environment(\.scenePhase) private var scenePhase
+ 
+     func makeUIView(context: Context) -> WallpaperMovieHost {
+         let view = WallpaperMovieHost()
+@@ -183,7 +183,7 @@ struct WallpaperMovieSurface: UIViewRepresentable {
+     func updateUIView(_ view: WallpaperMovieHost, context: Context) {
+         view.onReady = onReady
+         view.onFailure = onFailure
+-        engine.attach(view, url: url, play: play && scenePhase == .active)
++        engine.attach(view, url: url, play: play && UIApplication.shared.applicationState == .active)
+     }
+ 
+     static func dismantleUIView(_ view: WallpaperMovieHost, coordinator: ()) {
