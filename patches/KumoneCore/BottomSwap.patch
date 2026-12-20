@@ -15,6 +15,58 @@ index 4d00014..9b5b5d7 100644
          let preferred = preferCurrentOfficial ?? startsWithCurrentOfficial
          let tracks = tracks.map { $0.preferringActiveOfficial(preferred) }
          beginPlaybackIntent()
+diff --git a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift b/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
+--- a/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
++++ b/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
+@@ -514,7 +514,6 @@ struct GradientCollectionPage<Tools: View, Rows: View>: View {
+         }
+         .labelStyle(.iconOnly)
+         .disabled(!canPlay)
+-        .dualPlaylistMenu(play)
+         Button { favorite?() } label: {
+             Label(isFavorite ? "取消收藏" : "收藏", systemImage: isFavorite ? "heart.fill" : "heart")
+         }
+@@ -650,7 +649,6 @@ struct GradientCollectionPage<Tools: View, Rows: View>: View {
+             .disabled(!canPlay)
+             .opacity(canPlay ? 1 : 0.5)
+             .accessibilityLabel("播放全部")
+-            .dualPlaylistMenu(play)
+             CollectionShuffleButton(enabled: canPlay, fallback: favoriteBackground, action: shuffle)
+         }
+         .font(.system(size: 21, weight: .medium))
+diff --git a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
+--- a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
++++ b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
+@@ -521,10 +521,6 @@ struct LocalPlaylistDetailView: View {
+                             .buttonStyle(.borderedProminent)
+                             .controlSize(.small)
+                             .disabled(tracks.isEmpty)
+-                            .dualPlaylistMenu {
+-                                for e in playlist.entries { e.hydratePlaybackMetadata() }
+-                                PlayerService.shared.play(tracks: tracks, source: .playlist(0), context: .playlist(id: 0, name: playlist.name))
+-                            }
+                             Button {
+                                 for e in playlist.entries { e.hydratePlaybackMetadata() }
+                                 player.playShuffled(tracks: tracks, source: .playlist(0), context: .playlist(id: 0, name: playlist.name))
+diff --git a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+--- a/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
++++ b/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+@@ -1000,7 +1000,6 @@ struct PlaylistDetailView: View {
+                 }
+                 .buttonStyle(.pressable)
+                 .disabled(playable.isEmpty)
+-                .dualPlaylistMenu { PlayerService.shared.play(tracks: playable, source: .playlist(playlistID), context: .playlist(id: playlistID, name: detail.name)) }
+ 
+                 if isPlaylistActionVisible("shuffle") {
+                     shuffleButton(detail)
+@@ -1140,7 +1139,6 @@ struct PlaylistDetailView: View {
+             }
+             .buttonStyle(.pressable)
+             .disabled(playable.isEmpty)
+-            .dualPlaylistMenu { PlayerService.shared.play(tracks: playable, source: .playlist(playlistID), context: .playlist(id: playlistID, name: detail.name)) }
+ 
+             #if os(iOS)
+             if isPlaylistActionVisible("shuffle") {
 diff --git a/Sources/Kumone/Features/IOSMainWindow.swift b/Sources/Kumone/Features/IOSMainWindow.swift
 index 76e092e..9412335 100644
 --- a/Sources/Kumone/Features/IOSMainWindow.swift
@@ -1065,6 +1117,17 @@ index 76e092e..9412335 100644
          .padding(.vertical, 4)
          .frame(maxWidth: .infinity)
      }
+diff --git a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
+--- a/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
++++ b/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
+@@ -615,7 +615,6 @@ struct QQPlaylistDetailView: View {
+                     }
+                     .buttonStyle(.pressable)
+                     .disabled(tracks.isEmpty)
+-                    .dualPlaylistMenu { PlayerService.shared.play(tracks: orderedTracks, source: .none) }
+ 
+                     #if os(iOS)
+                     if isPlaylistActionVisible("shuffle") {
 diff --git a/Sources/Kumone/Features/Player/DualPlayback.swift b/Sources/Kumone/Features/Player/DualPlayback.swift
 deleted file mode 100644
 index f63901a..0000000
