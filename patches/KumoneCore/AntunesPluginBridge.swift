@@ -11,7 +11,9 @@ import SwiftUI
 // 本文件引用的名字都已在 Antunes 3.6 里核对过：
 //   PlayerService.shared.pause() / .checkpointPlayback()
 //     （Sources/Kumone/Core/Player/PlayerServiceIOS.swift:551, 2913）
-//   SettingsView: internal struct（Features/Pages/SettingsView.swift:44）
+//   SettingsSheet: internal struct（Features/Pages/SettingsView.swift，
+//     Antunes 4.6 起设置入口；SettingsView 已改为带 category/searchTarget
+//     参数的 fileprivate 分类页，不能再直接构造）
 //   KumonePaths.overrideApplicationSupport —— 见 KumonePaths.patch，
 //     没打那个补丁时下面 configureStorage() 里的赋值编不过。
 
@@ -30,9 +32,11 @@ public enum AntunesPluginBridge {
         _ = cacheDirectory
     }
 
-    /// 插件设置页。SettingsView 是 internal，这里是唯一能包出它的地方。
+    /// 插件设置页。SettingsSheet 是 internal，这里是唯一能包出它的地方。
+    /// 与上游 IOSMainWindow 弹设置抽屉用的是同一个入口
+    /// （分类首页 + 搜索跳转，内部 NavigationStack 自带）。
     public static func makeSettingsView() -> AnyView {
-        AnyView(SettingsView())
+        AnyView(SettingsSheet())
     }
 
     /// 记一次播放进度检查点（切走 tab / 卸载时调）。不断播。
