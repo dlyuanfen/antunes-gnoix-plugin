@@ -47,10 +47,10 @@ index 3bc36a8..0b418d2 100644
              Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:)),
          ]
 diff --git a/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift b/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
-index 7c072ea..2b653cf 100644
+index 05be058..f9e15ff 100644
 --- a/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
 +++ b/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
-@@ -229,38 +229,29 @@ struct QishuiHomeView: View {
+@@ -223,38 +223,29 @@ struct QishuiHomeView: View {
  
      private var listeningModesSection: some View {
          let scenes = model.scenes.isEmpty ? QishuiListeningScene.preferences : model.scenes
@@ -105,7 +105,7 @@ index 7c072ea..2b653cf 100644
  
              if let error = model.scenesError {
                  HStack(spacing: 10) {
-@@ -273,23 +264,16 @@ struct QishuiHomeView: View {
+@@ -267,23 +258,16 @@ struct QishuiHomeView: View {
          }
      }
  
@@ -138,7 +138,7 @@ index 7c072ea..2b653cf 100644
      }
  
      private var toplistsSection: some View {
-@@ -1349,3 +1333,43 @@ private struct ExtraCoverCard: View {
+@@ -1335,3 +1319,43 @@ private struct ExtraCoverCard: View {
          .contentShape(Rectangle())
      }
  }

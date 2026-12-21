@@ -12,10 +12,10 @@ index 1460a28..99d5390 100644
          item("可用", color: .primary.opacity(0.12))
      }
 diff --git a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
-index 56f142e..edd5db7 100644
+index 14353ef..515b843 100644
 --- a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
 +++ b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
-@@ -244,6 +244,11 @@ struct LocalPlaylistDetailView: View {
+@@ -245,6 +245,11 @@ struct LocalPlaylistDetailView: View {
      @State private var draftName = ""
      @State private var draftDesc = ""
  
@@ -284,10 +284,28 @@ index f510748..040962f 100644
              } catch { message = "无法获取最新版本，请稍后重试。" }
          }
 diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
-index 12fc96d..3e6e927 100644
+index 1a9eea3..dc27b2b 100644
 --- a/Sources/Kumone/Features/Pages/SettingsView.swift
 +++ b/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -52,11 +52,7 @@ import Combine
+@@ -123,7 +123,7 @@ fileprivate enum SettingsCategory: String, CaseIterable {
+             ("全局字体大小", "缩放")
+         ]
+         case .sections: return [
+-            ("底栏风格", "板块管理 底栏管理 双播放器底栏 竖式底栏 Safari底栏 歌词底栏 仅板块底栏"),
++            ("底栏风格", "板块管理 底栏管理 竖式底栏 Safari底栏 歌词底栏 仅板块底栏"),
+             ("底栏图标粗细", ""),
+             ("底栏文字", ""),
+             ("底栏歌词对齐", ""),
+@@ -143,7 +143,7 @@ fileprivate enum SettingsCategory: String, CaseIterable {
+             ("已下载", "")
+         ]
+         case .about: return [
+-            ("关于 Antunes", "版本 更新 开源许可")
++            ("关于 imusic", "版本 更新 开源许可")
+         ]
+         }
+     }
+@@ -267,11 +267,7 @@ private struct SettingsHome: View {
  
  struct SettingsView: View {
      @State private var searchText = ""
@@ -299,8 +317,8 @@ index 12fc96d..3e6e927 100644
 +    @State private var expandedGroups: Set<String> = []
      #if os(iOS)
      @AppStorage("carPlayEnabled") private var carPlayEnabled = false
-     @StateObject private var scrollMemory = SettingsScrollMemory()
-@@ -116,20 +112,15 @@ struct SettingsView: View {
+     @ObservedObject private var carPlayAccess = CarPlayAccess.shared
+@@ -339,20 +335,15 @@ struct SettingsView: View {
      @AppStorage("verticalTabBar") private var verticalTabBar = false
  
      #if os(iOS)
@@ -322,22 +340,16 @@ index 12fc96d..3e6e927 100644
              if style == .sections || style == .lyrics { bottomBarLyrics = style == .lyrics }
              verticalTabBar = style == .vertical
              safariTabBar = style == .safari
-@@ -909,14 +900,9 @@ struct SettingsView: View {
-                             Text("Safari底栏").tag(BottomBarStyle.safari)
-                         }
-                         Text("竖式底栏").tag(BottomBarStyle.vertical)
--                        Text("双播放器底栏").tag(BottomBarStyle.dual)
-                     }
-                     .pickerStyle(.menu)
-                     .moveDisabled(true)
--                    if dualPlayerBar {
--                        Text("轻点一行选中播放器，长按右下角统一播放键可调节音量、平衡或互换主副。")
--                            .font(.footnote).foregroundStyle(.secondary)
--                    }
-                     Picker("底栏图标粗细", selection: $bottomBarIconWeight) {
-                         Text("细").tag("thin")
-                         Text("粗").tag("bold")
-@@ -1647,7 +1633,7 @@ struct SettingsView: View {
+@@ -568,7 +559,7 @@ struct SettingsView: View {
+     }
+ 
+     private var matchesCustomSourcesSection: Bool { matchesSearch("自定义音源", "音源", "脚本", "导入") }
+-    private var matchesHomeTabsGroup: Bool { matchesSearch("底栏管理", "底栏风格", "双播放器底栏", "仅板块底栏", "歌词底栏", "竖式底栏", "长按切换账号", "底栏歌词", "Safari底栏", "Safari", "原生底栏", "主页板块", "推荐", "精选", "探索", "漫游", "搜索", "我的", "底栏", "板块管理") }
++    private var matchesHomeTabsGroup: Bool { matchesSearch("底栏管理", "底栏风格", "仅板块底栏", "歌词底栏", "竖式底栏", "长按切换账号", "底栏歌词", "Safari底栏", "Safari", "原生底栏", "主页板块", "推荐", "精选", "探索", "漫游", "搜索", "我的", "底栏", "板块管理") }
+     private var matchesLibraryRowsGroup: Bool { matchesSearch("我的音乐板块", "我喜欢的音乐", "每日推荐", "最近播放", "我的收藏", "我的下载", "音乐云盘", "听歌排行", "板块管理") }
+     private var matchesLibraryPlaylistsGroup: Bool { matchesSearch("主页歌单展示", "展示创建的歌单", "展示收藏的歌单", "我喜欢的音乐显示在创建的歌单", "展示其他已登录账号的歌单", "板块管理") }
+     private var matchesRecommendedSectionsGroup: Bool { matchesSearch("推荐页板块", "推荐板块", "分组方式", "全屏分组", "不分组", "横屏分组", "网易云", "QQ音乐", "酷狗", "汽水", "波点", "板块管理") }
+@@ -1136,7 +1127,7 @@ struct SettingsView: View {
                      HStack {
                          Text("关于")
                          Spacer()
@@ -346,11 +358,27 @@ index 12fc96d..3e6e927 100644
                              .foregroundStyle(.secondary)
                      }
                  }
-@@ -1924,7 +1910,7 @@ private final class SettingsScrollMemory: ObservableObject {
+@@ -1381,15 +1372,10 @@ struct SettingsView: View {
+                         Text("Safari底栏").tag(BottomBarStyle.safari)
+                     }
+                     Text("竖式底栏").tag(BottomBarStyle.vertical)
+-                    Text("双播放器底栏").tag(BottomBarStyle.dual)
+                 }
+                 .pickerStyle(.menu)
+                 .moveDisabled(true)
+                 .id("底栏风格")
+-                if dualPlayerBar {
+-                    Text("轻点一行选中播放器，长按右下角统一播放键可调节音量、平衡或互换主副。")
+-                        .font(.footnote).foregroundStyle(.secondary)
+-                }
+                 ForEach(orderedTabs, id: \.self) { tab in
+                     sectionRow(tab)
+                 }
+@@ -2216,7 +2202,7 @@ private final class SettingsScrollMemory: ObservableObject {
  // Keep scroll writes local so a drag does not invalidate the entire settings form.
  private struct SettingsScrollPosition: View {
      let memory: SettingsScrollMemory
--    @SceneStorage("settings.scrollY") private var scrollY = 0.0
+-    @SceneStorage("settings.home.scrollY") private var scrollY = 0.0
 +    @State private var scrollY = 0.0
  
      var body: some View {
@@ -369,7 +397,7 @@ index 806088a..1bfd25c 100644
                          .font(.body.weight(.semibold)).monospacedDigit()
                  }
 diff --git a/Sources/Kumone/Features/Pages/VideoWallpaper.swift b/Sources/Kumone/Features/Pages/VideoWallpaper.swift
-index 2feb50d..e68b06a 100644
+index ebbaa2c..014ef3a 100644
 --- a/Sources/Kumone/Features/Pages/VideoWallpaper.swift
 +++ b/Sources/Kumone/Features/Pages/VideoWallpaper.swift
 @@ -1,5 +1,6 @@
@@ -379,7 +407,7 @@ index 2feb50d..e68b06a 100644
  import PhotosUI
  import AVFoundation
  import CoreTransferable
-@@ -171,7 +172,6 @@ struct WallpaperMovieSurface: UIViewRepresentable {
+@@ -219,7 +220,6 @@ struct WallpaperMovieSurface: UIViewRepresentable {
      var play = true
      var onReady: (() -> Void)?
      var onFailure: (() -> Void)?
@@ -387,7 +415,7 @@ index 2feb50d..e68b06a 100644
  
      func makeUIView(context: Context) -> WallpaperMovieHost {
          let view = WallpaperMovieHost()
-@@ -183,7 +183,7 @@ struct WallpaperMovieSurface: UIViewRepresentable {
+@@ -231,7 +231,7 @@ struct WallpaperMovieSurface: UIViewRepresentable {
      func updateUIView(_ view: WallpaperMovieHost, context: Context) {
          view.onReady = onReady
          view.onFailure = onFailure
