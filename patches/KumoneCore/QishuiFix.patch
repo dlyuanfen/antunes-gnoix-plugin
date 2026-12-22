@@ -1,7 +1,7 @@
-diff --git a/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift b/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
+diff --git aa/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift bb/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
 index 4f44c92..3c85ec1 100644
---- a/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
-+++ b/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
+--- aa/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
++++ bb/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
 @@ -119,11 +119,18 @@ final class QishuiPassportSession: NSObject, WKNavigationDelegate {
      ]
  
@@ -23,10 +23,10 @@ index 4f44c92..3c85ec1 100644
          ]
          guard let url = candidates.compactMap({ $0 }).first,
                let data = try? Data(contentsOf: url),
-diff --git a/Sources/Kumone/Features/Pages/ListeningModeCard.swift b/Sources/Kumone/Features/Pages/ListeningModeCard.swift
+diff --git aa/Sources/Kumone/Features/Pages/ListeningModeCard.swift bb/Sources/Kumone/Features/Pages/ListeningModeCard.swift
 index 3bc36a8..0b418d2 100644
---- a/Sources/Kumone/Features/Pages/ListeningModeCard.swift
-+++ b/Sources/Kumone/Features/Pages/ListeningModeCard.swift
+--- aa/Sources/Kumone/Features/Pages/ListeningModeCard.swift
++++ bb/Sources/Kumone/Features/Pages/ListeningModeCard.swift
 @@ -201,10 +201,17 @@ struct ListeningModeMood: Equatable {
  }
  
@@ -46,10 +46,10 @@ index 3bc36a8..0b418d2 100644
              Bundle.main,
              Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:)),
          ]
-diff --git a/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift b/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
+diff --git aa/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift bb/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
 index 05be058..f9e15ff 100644
---- a/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
-+++ b/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
+--- aa/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
++++ bb/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
 @@ -223,38 +223,29 @@ struct QishuiHomeView: View {
  
      private var listeningModesSection: some View {

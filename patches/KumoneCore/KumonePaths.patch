@@ -1,7 +1,7 @@
-diff --git a/Sources/Kumone/Core/Storage/KumonePaths.swift b/Sources/Kumone/Core/Storage/KumonePaths.swift
+diff --git aa/Sources/Kumone/Core/Storage/KumonePaths.swift bb/Sources/Kumone/Core/Storage/KumonePaths.swift
 index 0468283..a2124e9 100644
---- a/Sources/Kumone/Core/Storage/KumonePaths.swift
-+++ b/Sources/Kumone/Core/Storage/KumonePaths.swift
+--- aa/Sources/Kumone/Core/Storage/KumonePaths.swift
++++ bb/Sources/Kumone/Core/Storage/KumonePaths.swift
 @@ -1,7 +1,17 @@
  import Foundation
  
@@ -43,10 +43,10 @@ index 0468283..a2124e9 100644
          if isOfflineUITest { return [applicationSupport] }
          #if os(iOS)
          // These are inside this app's sandbox, including preferences,
-diff --git a/Sources/Kumone/Core/Storage/OfflineMirror.swift b/Sources/Kumone/Core/Storage/OfflineMirror.swift
+diff --git aa/Sources/Kumone/Core/Storage/OfflineMirror.swift bb/Sources/Kumone/Core/Storage/OfflineMirror.swift
 index 1db288c..7a4a1a1 100644
---- a/Sources/Kumone/Core/Storage/OfflineMirror.swift
-+++ b/Sources/Kumone/Core/Storage/OfflineMirror.swift
+--- aa/Sources/Kumone/Core/Storage/OfflineMirror.swift
++++ bb/Sources/Kumone/Core/Storage/OfflineMirror.swift
 @@ -11,9 +11,12 @@ import Foundation
  /// 删除下载时靠它把对应文件一起删掉，不用遍历解析文件名。
  enum OfflineMirror {
@@ -62,10 +62,10 @@ index 1db288c..7a4a1a1 100644
      }
  
      /// `<平台>-<用户名>`，两段都做文件名清洗；空值回落到 id。
-diff --git a/Sources/Kumone/Core/Storage/StorageSpaceModel.swift b/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
+diff --git aa/Sources/Kumone/Core/Storage/StorageSpaceModel.swift bb/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
 index c009913..b736d51 100644
---- a/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
-+++ b/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
+--- aa/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
++++ bb/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
 @@ -18,7 +18,9 @@ final class StorageSpaceModel: ObservableObject {
          self.images = images
          let musicCaches = Self.musicCacheDirectories

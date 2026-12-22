@@ -1,7 +1,7 @@
-diff --git a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
+diff --git aa/Sources/Kumone/DesignSystem/StorageCapacityBar.swift bb/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
 index 1460a28..99d5390 100644
---- a/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
-+++ b/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
+--- aa/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
++++ bb/Sources/Kumone/DesignSystem/StorageCapacityBar.swift
 @@ -23,7 +23,7 @@ struct StorageCapacityBar: View {
  
      @ViewBuilder
@@ -11,10 +11,10 @@ index 1460a28..99d5390 100644
          item("其他已用", color: .gray.opacity(0.55))
          item("可用", color: .primary.opacity(0.12))
      }
-diff --git a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
+diff --git aa/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift bb/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
 index 14353ef..515b843 100644
---- a/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
-+++ b/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
+--- aa/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
++++ bb/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
 @@ -245,6 +245,11 @@ struct LocalPlaylistDetailView: View {
      @State private var draftName = ""
      @State private var draftDesc = ""
@@ -27,10 +27,10 @@ index 14353ef..515b843 100644
      private var playlist: LocalPlaylist? {
          store.playlist(id: playlistID)
      }
-diff --git a/Sources/Kumone/Features/Pages/AboutView.swift b/Sources/Kumone/Features/Pages/AboutView.swift
+diff --git aa/Sources/Kumone/Features/Pages/AboutView.swift bb/Sources/Kumone/Features/Pages/AboutView.swift
 index 5a97066..5d32143 100644
---- a/Sources/Kumone/Features/Pages/AboutView.swift
-+++ b/Sources/Kumone/Features/Pages/AboutView.swift
+--- aa/Sources/Kumone/Features/Pages/AboutView.swift
++++ bb/Sources/Kumone/Features/Pages/AboutView.swift
 @@ -9,8 +9,11 @@ struct AboutView: View {
      #endif
  
@@ -114,10 +114,10 @@ index 5a97066..5d32143 100644
 +
 +/// Bundle(for:) 的锚点：读插件 framework 的 Info.plist 版本号。
 +private final class AboutBundleMarker {}
-diff --git a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift b/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
+diff --git aa/Sources/Kumone/Features/Pages/CustomSourcesSection.swift bb/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
 index f285df1..cb2f356 100644
---- a/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
-+++ b/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
+--- aa/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
++++ bb/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
 @@ -110,7 +110,7 @@ final class CustomSourcesPresentation: ObservableObject {
  /// 设置 → 自定义音源（1:1 复刻 Coda：列表 + 状态绿点 + 延迟毫秒 + 5 项操作 + 免责声明）。
  struct CustomSourcesSection: View {
@@ -136,10 +136,10 @@ index f285df1..cb2f356 100644
          }
          .disabled(presentation.isImporting)
          .task { await store.loadEnabled() }
-diff --git a/Sources/Kumone/Features/Pages/DisclaimerView.swift b/Sources/Kumone/Features/Pages/DisclaimerView.swift
+diff --git aa/Sources/Kumone/Features/Pages/DisclaimerView.swift bb/Sources/Kumone/Features/Pages/DisclaimerView.swift
 index 30173c6..ea6b454 100644
---- a/Sources/Kumone/Features/Pages/DisclaimerView.swift
-+++ b/Sources/Kumone/Features/Pages/DisclaimerView.swift
+--- aa/Sources/Kumone/Features/Pages/DisclaimerView.swift
++++ bb/Sources/Kumone/Features/Pages/DisclaimerView.swift
 @@ -11,19 +11,19 @@ enum Disclaimer {
          let body: String
      }
@@ -166,10 +166,10 @@ index 30173c6..ea6b454 100644
          Clause(id: 6, title: "下载与缓存",
                 body: "下载与缓存的内容仅供你在本机离线收听，不得传播、分享或用于商业用途。会员到期或版权变更后，请删除相应内容。缓存清理可在「存储空间」里完成。"),
          Clause(id: 7, title: "用途与许可",
-diff --git a/Sources/Kumone/Features/Pages/MobileUpdate.swift b/Sources/Kumone/Features/Pages/MobileUpdate.swift
+diff --git aa/Sources/Kumone/Features/Pages/MobileUpdate.swift bb/Sources/Kumone/Features/Pages/MobileUpdate.swift
 index f510748..040962f 100644
---- a/Sources/Kumone/Features/Pages/MobileUpdate.swift
-+++ b/Sources/Kumone/Features/Pages/MobileUpdate.swift
+--- aa/Sources/Kumone/Features/Pages/MobileUpdate.swift
++++ bb/Sources/Kumone/Features/Pages/MobileUpdate.swift
 @@ -14,8 +14,12 @@ private struct MobileRelease: Decodable {
      let tag_name: String
      let body: String?
@@ -283,11 +283,20 @@ index f510748..040962f 100644
                  else { release = latest }
              } catch { message = "无法获取最新版本，请稍后重试。" }
          }
-diff --git a/Sources/Kumone/Features/Pages/SettingsView.swift b/Sources/Kumone/Features/Pages/SettingsView.swift
-index 1a9eea3..dc27b2b 100644
---- a/Sources/Kumone/Features/Pages/SettingsView.swift
-+++ b/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -123,7 +123,7 @@ fileprivate enum SettingsCategory: String, CaseIterable {
+diff --git aa/Sources/Kumone/Features/Pages/SettingsView.swift bb/Sources/Kumone/Features/Pages/SettingsView.swift
+index 259a681..1df297b 100644
+--- aa/Sources/Kumone/Features/Pages/SettingsView.swift
++++ bb/Sources/Kumone/Features/Pages/SettingsView.swift
+@@ -8,7 +8,7 @@ import Combine
+     var titleDisplayMode: NavigationBarItem.TitleDisplayMode = .automatic
+     @Environment(\.dismiss) private var dismiss
+     @Environment(\.openDestination) private var openDestination
+-    @SceneStorage("settings.navigation.v1") private var savedPath = Data()
++    @State private var savedPath = Data() // imusic：宿主无 scene，@SceneStorage 改 @State
+ 
+     @State private var livePath: [SettingsView.SettingsPage]?
+ 
+@@ -144,7 +144,7 @@ fileprivate enum SettingsCategory: String, CaseIterable, Codable {
              ("全局字体大小", "缩放")
          ]
          case .sections: return [
@@ -296,7 +305,7 @@ index 1a9eea3..dc27b2b 100644
              ("底栏图标粗细", ""),
              ("底栏文字", ""),
              ("底栏歌词对齐", ""),
-@@ -143,7 +143,7 @@ fileprivate enum SettingsCategory: String, CaseIterable {
+@@ -164,7 +164,7 @@ fileprivate enum SettingsCategory: String, CaseIterable, Codable {
              ("已下载", "")
          ]
          case .about: return [
@@ -305,7 +314,16 @@ index 1a9eea3..dc27b2b 100644
          ]
          }
      }
-@@ -267,11 +267,7 @@ private struct SettingsHome: View {
+@@ -176,7 +176,7 @@ private struct SettingsHome: View {
+     @EnvironmentObject private var account: AccountStore
+     @ObservedObject private var qq = QQMusicAuth.shared
+     @ObservedObject private var extra = ExtraPlatformAuthStore.shared
+-    @SceneStorage("settings.home.query") private var query = ""
++    @State private var query = "" // imusic：宿主无 scene，@SceneStorage 改 @State
+     @State private var searchFocused = false
+ 
+     private var identity: (name: String, platform: String, avatar: URL?) {
+@@ -319,11 +319,7 @@ private struct SettingsHome: View {
  
  struct SettingsView: View {
      @State private var searchText = ""
@@ -318,7 +336,7 @@ index 1a9eea3..dc27b2b 100644
      #if os(iOS)
      @AppStorage("carPlayEnabled") private var carPlayEnabled = false
      @ObservedObject private var carPlayAccess = CarPlayAccess.shared
-@@ -339,20 +335,15 @@ struct SettingsView: View {
+@@ -376,20 +372,15 @@ struct SettingsView: View {
      @AppStorage("verticalTabBar") private var verticalTabBar = false
  
      #if os(iOS)
@@ -340,7 +358,7 @@ index 1a9eea3..dc27b2b 100644
              if style == .sections || style == .lyrics { bottomBarLyrics = style == .lyrics }
              verticalTabBar = style == .vertical
              safariTabBar = style == .safari
-@@ -568,7 +559,7 @@ struct SettingsView: View {
+@@ -605,7 +596,7 @@ struct SettingsView: View {
      }
  
      private var matchesCustomSourcesSection: Bool { matchesSearch("自定义音源", "音源", "脚本", "导入") }
@@ -349,7 +367,7 @@ index 1a9eea3..dc27b2b 100644
      private var matchesLibraryRowsGroup: Bool { matchesSearch("我的音乐板块", "我喜欢的音乐", "每日推荐", "最近播放", "我的收藏", "我的下载", "音乐云盘", "听歌排行", "板块管理") }
      private var matchesLibraryPlaylistsGroup: Bool { matchesSearch("主页歌单展示", "展示创建的歌单", "展示收藏的歌单", "我喜欢的音乐显示在创建的歌单", "展示其他已登录账号的歌单", "板块管理") }
      private var matchesRecommendedSectionsGroup: Bool { matchesSearch("推荐页板块", "推荐板块", "分组方式", "全屏分组", "不分组", "横屏分组", "网易云", "QQ音乐", "酷狗", "汽水", "波点", "板块管理") }
-@@ -1136,7 +1127,7 @@ struct SettingsView: View {
+@@ -1173,7 +1164,7 @@ struct SettingsView: View {
                      HStack {
                          Text("关于")
                          Spacer()
@@ -358,7 +376,7 @@ index 1a9eea3..dc27b2b 100644
                              .foregroundStyle(.secondary)
                      }
                  }
-@@ -1381,15 +1372,10 @@ struct SettingsView: View {
+@@ -1424,15 +1415,10 @@ struct SettingsView: View {
                          Text("Safari底栏").tag(BottomBarStyle.safari)
                      }
                      Text("竖式底栏").tag(BottomBarStyle.vertical)
@@ -374,19 +392,26 @@ index 1a9eea3..dc27b2b 100644
                  ForEach(orderedTabs, id: \.self) { tab in
                      sectionRow(tab)
                  }
-@@ -2216,7 +2202,7 @@ private final class SettingsScrollMemory: ObservableObject {
- // Keep scroll writes local so a drag does not invalidate the entire settings form.
+@@ -2255,11 +2241,13 @@ private final class SettingsScrollMemory: ObservableObject {
  private struct SettingsScrollPosition: View {
-     let memory: SettingsScrollMemory
--    @SceneStorage("settings.home.scrollY") private var scrollY = 0.0
+     @StateObject private var memory = SettingsScrollMemory()
+     let restoreOffset: Bool
+-    @SceneStorage private var scrollY: Double
++    // imusic：插件在 Gnoix 宿主里没有自己的 scene，@SceneStorage 写入不生效，
++    // 滚动位置改 @State（key 仅保留上游签名，不做持久化）。
 +    @State private var scrollY = 0.0
  
+     init(key: String, restoreOffset: Bool = true) {
++        _ = key
+         self.restoreOffset = restoreOffset
+-        _scrollY = SceneStorage(wrappedValue: 0.0, key)
+     }
+ 
      var body: some View {
-         SettingsFormMarker(memory: memory, offset: $scrollY)
-diff --git a/Sources/Kumone/Features/Pages/StorageSpaceView.swift b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
+diff --git aa/Sources/Kumone/Features/Pages/StorageSpaceView.swift bb/Sources/Kumone/Features/Pages/StorageSpaceView.swift
 index 806088a..1bfd25c 100644
---- a/Sources/Kumone/Features/Pages/StorageSpaceView.swift
-+++ b/Sources/Kumone/Features/Pages/StorageSpaceView.swift
+--- aa/Sources/Kumone/Features/Pages/StorageSpaceView.swift
++++ bb/Sources/Kumone/Features/Pages/StorageSpaceView.swift
 @@ -51,7 +51,7 @@ struct StorageSpaceView: View {
              }
  
@@ -396,31 +421,3 @@ index 806088a..1bfd25c 100644
                      Text(model.snapshot.map { format($0.appBytes) } ?? "—")
                          .font(.body.weight(.semibold)).monospacedDigit()
                  }
-diff --git a/Sources/Kumone/Features/Pages/VideoWallpaper.swift b/Sources/Kumone/Features/Pages/VideoWallpaper.swift
-index ebbaa2c..014ef3a 100644
---- a/Sources/Kumone/Features/Pages/VideoWallpaper.swift
-+++ b/Sources/Kumone/Features/Pages/VideoWallpaper.swift
-@@ -1,5 +1,6 @@
- #if os(iOS)
- import SwiftUI
-+import UIKit
- import PhotosUI
- import AVFoundation
- import CoreTransferable
-@@ -219,7 +220,6 @@ struct WallpaperMovieSurface: UIViewRepresentable {
-     var play = true
-     var onReady: (() -> Void)?
-     var onFailure: (() -> Void)?
--    @Environment(\.scenePhase) private var scenePhase
- 
-     func makeUIView(context: Context) -> WallpaperMovieHost {
-         let view = WallpaperMovieHost()
-@@ -231,7 +231,7 @@ struct WallpaperMovieSurface: UIViewRepresentable {
-     func updateUIView(_ view: WallpaperMovieHost, context: Context) {
-         view.onReady = onReady
-         view.onFailure = onFailure
--        engine.attach(view, url: url, play: play && scenePhase == .active)
-+        engine.attach(view, url: url, play: play && UIApplication.shared.applicationState == .active)
-     }
- 
-     static func dismantleUIView(_ view: WallpaperMovieHost, coordinator: ()) {
