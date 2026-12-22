@@ -1,10 +1,10 @@
 {
   "id": "antunes",
   "name": "imusic",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "apiVersion": 1,
-  "downloadURL": "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/download/v1.11.0/imusic.gnoixplugin",
-  "sha256": "ba20a8a9110fc1c2467e9b87308065856cbd6213e463163ac372c2f88886748e",
-  "size": 13735961,
-  "changelog": "跟随上游 Antunes 4.5：视频壁纸、CarPlay 独立开关、性能优化；去掉双播放器底栏。"
+  "downloadURL": "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/download/v1.12.0/imusic.gnoixplugin",
+  "sha256": "904ead44e3d408a8ac64064c7f53a39f2142bab69d39e34db11e23be0320c2cd",
+  "size": 13854621,
+  "changelog": "跟随上游 Antunes 4.6：全新设置页布局、设置搜索跳转、推荐长按菜单、本地聚合移除单曲保留下载、玻璃统一与多项修复；双播放器底栏继续去掉。"
 }
