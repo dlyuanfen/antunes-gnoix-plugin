@@ -623,14 +623,6 @@ index 98805cc..55b7e82 100644
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
      /// slots have complementary widths that add up to the row, so they animate
      /// against each other: one grows exactly as much as the other shrinks.
-@@ -1373,7 +1604,7 @@ enum IOSTab: String, Hashable {
-     case home, explore, fm, search, library
- }
- 
- extension IOSPlaybackWindow {
-     private var tabItems: [GlassTabBar.Item] {
-         let bold = bottomBarIconWeight == "bold"
-         return [
 @@ -1616,6 +1847,363 @@ private struct BottomBarSlot<Content: Vi
      }
  }
