@@ -19,3 +19,5 @@ public final class AntunesPluginEntry: NSObject, GnoixPluginEntryPoint {
         AntunesModuleRegistrar.registerModule()
     }
 }
+
+// retrigger 2026-12-24

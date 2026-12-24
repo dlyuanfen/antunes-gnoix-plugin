@@ -12,3 +12,5 @@ extension QQAlbumDetailView {
         self.album = album
     }
 }
+
+// retrigger 2026-12-24
