@@ -242,3 +242,5 @@ GitHub Actions（`.github/workflows/build-plugin.yml`）：
 ## 许可
 
 上游 Antunes 为 LGPL-3.0，本仓库同。
+
+<!-- retrigger 2026-12-24 runner capacity -->
