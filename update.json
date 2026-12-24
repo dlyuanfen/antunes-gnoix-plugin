@@ -1,10 +1,10 @@
 {
   "id": "antunes",
   "name": "imusic",
-  "version": "1.14.1",
+  "version": "1.15.0",
   "apiVersion": 1,
-  "downloadURL": "https://github.com/dlyuanfen/imusic/releases/download/v1.14.1/imusic.gnoixplugin",
-  "sha256": "2e1782dd4a77c08f7ea0805c8ca4d341987617e94523125f5709be32f8c26fb3",
-  "size": 14200832,
-  "changelog": "修复 1.14.0 内部版本号未同步（仍显示 1.13.0）导致反复弹更新；内容同 1.14.0（Antunes 4.9）。"
+  "downloadURL": "https://github.com/dlyuanfen/imusic/releases/download/v1.15.0/imusic.gnoixplugin",
+  "sha256": "2b5594fb6d9feb0639e9345f1080f1f1aefebf9dad98532ad63fbdc6994846de",
+  "size": 14353095,
+  "changelog": "跟随上游 Antunes 5.0：歌手页艺术字与完整作品、液态按钮、播放页快捷入口、歌单排序云同步、搜索自动弹键盘，及播放器/搜索/下载/多平台内容优化。双播放器底栏继续整个去掉，只保留 imusic 单播放栏 + 小房子；竖式底栏仍不生效。未经手机验证。"
 }
