@@ -28,7 +28,7 @@ index 14353ef..515b843 100644
          store.playlist(id: playlistID)
      }
 diff --git aa/Sources/Kumone/Features/Pages/AboutView.swift bb/Sources/Kumone/Features/Pages/AboutView.swift
-index 5a97066..5d32143 100644
+index 602ba1f..79994dd 100644
 --- aa/Sources/Kumone/Features/Pages/AboutView.swift
 +++ bb/Sources/Kumone/Features/Pages/AboutView.swift
 @@ -9,8 +9,11 @@ struct AboutView: View {
@@ -85,29 +85,34 @@ index 5a97066..5d32143 100644
                      Divider().padding(.leading, 46)
                      infoRow(icon: "info.circle", title: "当前版本", value: version)
                      Divider().padding(.leading, 46)
-@@ -45,10 +53,7 @@ struct AboutView: View {
-                     actionRow(icon: "arrow.down.circle", title: "检查更新") { showsUpdate = true }
+@@ -50,8 +58,7 @@ struct AboutView: View {
+                     linkRow(icon: "bubble.left.and.bubble.right",
+                             title: "交流群", value: "Telegram", url: AboutView.communityURL)
                      Divider().padding(.leading, 46)
-                     #endif
--                    linkRow(icon: "bubble.left.and.bubble.right",
--                            title: "交流群", value: "Telegram", url: AboutView.communityURL)
--                    Divider().padding(.leading, 46)
 -                    linkRow(icon: "link", title: "仓库", value: "Anyu1014/Antunes", url: AboutView.repositoryURL)
-+                    linkRow(icon: "link", title: "仓库", value: "dlyuanfen/antunes-gnoix-plugin", url: AboutView.repositoryURL)
-                     Divider().padding(.leading, 46)
+-                    Divider().padding(.leading, 46)
++                    linkRow(icon: "link", title: "仓库", value: "dlyuanfen/imusic", url: AboutView.repositoryURL)                    Divider().padding(.leading, 46)
                      actionRow(icon: "exclamationmark.shield", title: "查看完整免责声明") {
                          showsDisclaimer = true
-@@ -77,8 +82,7 @@ struct AboutView: View {
+                     }
+@@ -79,7 +86,7 @@ struct AboutView: View {
          }
      }
  
 -    static let repositoryURL = URL(string: "https://github.com/Anyu1014/Antunes")!
--    static let communityURL = URL(string: "https://t.me/+uQ0220lWShpjYTE1")!
-+    static let repositoryURL = URL(string: "https://github.com/dlyuanfen/antunes-gnoix-plugin")!
- 
++    static let repositoryURL = URL(string: "https://github.com/dlyuanfen/imusic")!
+     static let communityURL = URL(string: "https://t.me/+uQ0220lWShpjYTE1")!
+     static let contactQQUIN = "2164206282"
+     static let contactQQCardURL = URL(string: "mqqapi://card/show_pslcard?src_type=internal&version=1&uin=2164206282&card_type=person&source=sharecard")!
+@@ -127,7 +134,6 @@ struct AboutView: View {
+         Platform.open(Self.contactQQCardURL)
+         #endif
+     }
+-
      private func actionRow(icon: String, title: String, action: @escaping () -> Void) -> some View {
          Button(action: action) {
-@@ -140,3 +144,6 @@ struct AboutView: View {
+             HStack(spacing: 12) {
+@@ -188,3 +194,6 @@ struct AboutView: View {
          .padding(.vertical, 13)
      }
  }
@@ -118,7 +123,7 @@ diff --git aa/Sources/Kumone/Features/Pages/CustomSourcesSection.swift bb/Source
 index f285df1..cb2f356 100644
 --- aa/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
 +++ bb/Sources/Kumone/Features/Pages/CustomSourcesSection.swift
-@@ -110,7 +110,7 @@ final class CustomSourcesPresentation: ObservableObject {
+@@ -110,7 +110,7 @@ final class CustomSourcesPresentation: O
  /// 设置 → 自定义音源（1:1 复刻 Coda：列表 + 状态绿点 + 延迟毫秒 + 5 项操作 + 免责声明）。
  struct CustomSourcesSection: View {
      @ObservedObject private var store = CustomSourceStore.shared
@@ -167,25 +172,25 @@ index 30173c6..ea6b454 100644
                 body: "下载与缓存的内容仅供你在本机离线收听，不得传播、分享或用于商业用途。会员到期或版权变更后，请删除相应内容。缓存清理可在「存储空间」里完成。"),
          Clause(id: 7, title: "用途与许可",
 diff --git aa/Sources/Kumone/Features/Pages/MobileUpdate.swift bb/Sources/Kumone/Features/Pages/MobileUpdate.swift
-index f510748..040962f 100644
+index f510748..4ee67a5 100644
 --- aa/Sources/Kumone/Features/Pages/MobileUpdate.swift
 +++ bb/Sources/Kumone/Features/Pages/MobileUpdate.swift
-@@ -14,8 +14,12 @@ private struct MobileRelease: Decodable {
+@@ -14,8 +14,12 @@ private struct MobileRelease: Decodable
      let tag_name: String
      let body: String?
      let assets: [Asset]
 -    static let releases = "https://github.com/Anyu1014/Antunes/releases/"
 -    static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
 +    // imusic：更新源必须是自己的仓库，不能让用户更新成上游原版。
-+    // 插件版走 antunes-gnoix-plugin 的 Release，资产是 .gnoixplugin；
++    // 插件版走 dlyuanfen/imusic 的 Release，资产是 .gnoixplugin；
 +    // 当前版本读插件 framework 的 Info.plist（Bundle.main 是宿主 Gnoix）。
-+    static let releases = "https://github.com/dlyuanfen/antunes-gnoix-plugin/releases/"
++    static let releases = "https://github.com/dlyuanfen/imusic/releases/"
 +    static let current = Bundle(for: MobileUpdateBundleMarker.self)
 +        .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
      static let ignoredKey = "mobileUpdates.ignored"
      var version: String { tag_name.hasPrefix("v") ? String(tag_name.dropFirst()) : tag_name }
      var notes: String {
-@@ -23,7 +27,7 @@ private struct MobileRelease: Decodable {
+@@ -23,7 +27,7 @@ private struct MobileRelease: Decodable
          return body
      }
      var ipa: Asset? {
@@ -194,7 +199,7 @@ index f510748..040962f 100644
      }
      var newer: Bool {
          let remote = version.split(separator: ".").map { Int($0) ?? 0 }
-@@ -37,14 +41,27 @@ private struct MobileRelease: Decodable {
+@@ -37,14 +41,27 @@ private struct MobileRelease: Decodable
      }
  
      static func latest() async throws -> MobileRelease {
@@ -203,8 +208,8 @@ index f510748..040962f 100644
 +        // 第二个端点是仓库根的 update.json（raw 直链，不吃 GitHub API
 +        // 未认证限流）；格式与 Release API 不同，decode 失败时按
 +        // update.json 的字段再解一次。
-+        for endpoint in ["https://api.github.com/repos/dlyuanfen/antunes-gnoix-plugin/releases/latest",
-+                         "https://raw.githubusercontent.com/dlyuanfen/antunes-gnoix-plugin/main/update.json"] {
++        for endpoint in ["https://api.github.com/repos/dlyuanfen/imusic/releases/latest",
++                         "https://raw.githubusercontent.com/dlyuanfen/imusic/main/update.json"] {
              do {
                  let request = URLRequest(url: URL(string: endpoint)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
                  let (data, response) = try await URLSession.shared.data(for: request)
@@ -225,7 +230,7 @@ index f510748..040962f 100644
                  guard release.tag_name.range(of: #"^v?[0-9]{1,9}(\.[0-9]{1,9}){1,3}$"#,
                                               options: .regularExpression) != nil else { continue }
                  return release
-@@ -79,6 +96,17 @@ private struct MobileRelease: Decodable {
+@@ -79,6 +96,17 @@ private struct MobileRelease: Decodable
      }
  }
  
@@ -284,19 +289,19 @@ index f510748..040962f 100644
              } catch { message = "无法获取最新版本，请稍后重试。" }
          }
 diff --git aa/Sources/Kumone/Features/Pages/SettingsView.swift bb/Sources/Kumone/Features/Pages/SettingsView.swift
-index 259a681..1df297b 100644
+index b096ac2..77a9dec 100644
 --- aa/Sources/Kumone/Features/Pages/SettingsView.swift
 +++ bb/Sources/Kumone/Features/Pages/SettingsView.swift
-@@ -8,7 +8,7 @@ import Combine
+@@ -5,7 +5,7 @@ import Combine
+ @MainActor
+ struct SettingsSheet: View {
      var titleDisplayMode: NavigationBarItem.TitleDisplayMode = .automatic
-     @Environment(\.dismiss) private var dismiss
-     @Environment(\.openDestination) private var openDestination
 -    @SceneStorage("settings.navigation.v1") private var savedPath = Data()
 +    @State private var savedPath = Data() // imusic：宿主无 scene，@SceneStorage 改 @State
  
-     @State private var livePath: [SettingsView.SettingsPage]?
- 
-@@ -144,7 +144,7 @@ fileprivate enum SettingsCategory: String, CaseIterable, Codable {
+     var body: some View {
+         SettingsNavigation(titleDisplayMode: titleDisplayMode, savedPath: $savedPath)
+@@ -169,7 +169,7 @@ fileprivate enum SettingsCategory: Strin
              ("全局字体大小", "缩放")
          ]
          case .sections: return [
@@ -305,7 +310,7 @@ index 259a681..1df297b 100644
              ("底栏图标粗细", ""),
              ("底栏文字", ""),
              ("底栏歌词对齐", ""),
-@@ -164,7 +164,7 @@ fileprivate enum SettingsCategory: String, CaseIterable, Codable {
+@@ -189,7 +189,7 @@ fileprivate enum SettingsCategory: Strin
              ("已下载", "")
          ]
          case .about: return [
@@ -314,7 +319,7 @@ index 259a681..1df297b 100644
          ]
          }
      }
-@@ -176,7 +176,7 @@ private struct SettingsHome: View {
+@@ -201,7 +201,7 @@ private struct SettingsHome: View {
      @EnvironmentObject private var account: AccountStore
      @ObservedObject private var qq = QQMusicAuth.shared
      @ObservedObject private var extra = ExtraPlatformAuthStore.shared
@@ -323,7 +328,7 @@ index 259a681..1df297b 100644
      @State private var searchFocused = false
  
      private var identity: (name: String, platform: String, avatar: URL?) {
-@@ -319,11 +319,7 @@ private struct SettingsHome: View {
+@@ -344,11 +344,7 @@ private struct SettingsHome: View {
  
  struct SettingsView: View {
      @State private var searchText = ""
@@ -336,7 +341,7 @@ index 259a681..1df297b 100644
      #if os(iOS)
      @AppStorage("carPlayEnabled") private var carPlayEnabled = false
      @ObservedObject private var carPlayAccess = CarPlayAccess.shared
-@@ -376,20 +372,15 @@ struct SettingsView: View {
+@@ -390,20 +386,15 @@ struct SettingsView: View {
      @AppStorage("verticalTabBar") private var verticalTabBar = false
  
      #if os(iOS)
@@ -358,7 +363,7 @@ index 259a681..1df297b 100644
              if style == .sections || style == .lyrics { bottomBarLyrics = style == .lyrics }
              verticalTabBar = style == .vertical
              safariTabBar = style == .safari
-@@ -605,7 +596,7 @@ struct SettingsView: View {
+@@ -621,7 +612,7 @@ struct SettingsView: View {
      }
  
      private var matchesCustomSourcesSection: Bool { matchesSearch("自定义音源", "音源", "脚本", "导入") }
@@ -367,7 +372,7 @@ index 259a681..1df297b 100644
      private var matchesLibraryRowsGroup: Bool { matchesSearch("我的音乐板块", "我喜欢的音乐", "每日推荐", "最近播放", "我的收藏", "我的下载", "音乐云盘", "听歌排行", "板块管理") }
      private var matchesLibraryPlaylistsGroup: Bool { matchesSearch("主页歌单展示", "展示创建的歌单", "展示收藏的歌单", "我喜欢的音乐显示在创建的歌单", "展示其他已登录账号的歌单", "板块管理") }
      private var matchesRecommendedSectionsGroup: Bool { matchesSearch("推荐页板块", "推荐板块", "分组方式", "全屏分组", "不分组", "横屏分组", "网易云", "QQ音乐", "酷狗", "汽水", "波点", "板块管理") }
-@@ -1173,7 +1164,7 @@ struct SettingsView: View {
+@@ -1189,7 +1180,7 @@ struct SettingsView: View {
                      HStack {
                          Text("关于")
                          Spacer()
@@ -376,7 +381,7 @@ index 259a681..1df297b 100644
                              .foregroundStyle(.secondary)
                      }
                  }
-@@ -1424,15 +1415,10 @@ struct SettingsView: View {
+@@ -1432,7 +1423,6 @@ struct SettingsView: View {
                          Text("Safari底栏").tag(BottomBarStyle.safari)
                      }
                      Text("竖式底栏").tag(BottomBarStyle.vertical)
@@ -384,7 +389,10 @@ index 259a681..1df297b 100644
                  }
                  .pickerStyle(.menu)
                  .moveDisabled(true)
-                 .id("底栏风格")
+@@ -1446,10 +1436,6 @@ struct SettingsView: View {
+                     .moveDisabled(true)
+                     .id("底栏歌词对齐")
+                 }
 -                if dualPlayerBar {
 -                    Text("轻点一行选中播放器，长按右下角统一播放键可调节音量、平衡或互换主副。")
 -                        .font(.footnote).foregroundStyle(.secondary)
@@ -392,7 +400,7 @@ index 259a681..1df297b 100644
                  ForEach(orderedTabs, id: \.self) { tab in
                      sectionRow(tab)
                  }
-@@ -2255,11 +2241,13 @@ private final class SettingsScrollMemory: ObservableObject {
+@@ -2233,11 +2219,13 @@ private final class SettingsScrollMemory
  private struct SettingsScrollPosition: View {
      @StateObject private var memory = SettingsScrollMemory()
      let restoreOffset: Bool

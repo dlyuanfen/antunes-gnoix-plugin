@@ -2,7 +2,7 @@ diff --git aa/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift bb/S
 index 4f44c92..3c85ec1 100644
 --- aa/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
 +++ bb/Sources/Kumone/Core/API/Providers/QishuiPassportSession.swift
-@@ -119,11 +119,18 @@ final class QishuiPassportSession: NSObject, WKNavigationDelegate {
+@@ -119,11 +119,18 @@ final class QishuiPassportSession: NSObj
      ]
  
      static func bundledScript(_ name: String, sha256: String) throws -> String {
@@ -47,10 +47,10 @@ index 3bc36a8..0b418d2 100644
              Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:)),
          ]
 diff --git aa/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift bb/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
-index 05be058..f9e15ff 100644
+index ac1abd2..84d98f0 100644
 --- aa/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
 +++ bb/Sources/Kumone/Features/Pages/QishuiDiscoveryViews.swift
-@@ -223,38 +223,29 @@ struct QishuiHomeView: View {
+@@ -218,38 +218,29 @@ struct QishuiHomeView: View {
  
      private var listeningModesSection: some View {
          let scenes = model.scenes.isEmpty ? QishuiListeningScene.preferences : model.scenes
@@ -105,7 +105,7 @@ index 05be058..f9e15ff 100644
  
              if let error = model.scenesError {
                  HStack(spacing: 10) {
-@@ -267,23 +258,16 @@ struct QishuiHomeView: View {
+@@ -262,23 +253,16 @@ struct QishuiHomeView: View {
          }
      }
  
@@ -138,7 +138,7 @@ index 05be058..f9e15ff 100644
      }
  
      private var toplistsSection: some View {
-@@ -1335,3 +1319,43 @@ private struct ExtraCoverCard: View {
+@@ -1401,3 +1385,43 @@ private struct ExtraCoverCard: View {
          .contentShape(Rectangle())
      }
  }

@@ -1,0 +1,10 @@
+{
+  "id": "antunes",
+  "name": "imusic",
+  "version": "1.13.0",
+  "apiVersion": 1,
+  "downloadURL": "https://github.com/dlyuanfen/imusic/releases/download/v1.13.0/imusic.ipa",
+  "sha256": "273b2b34a48380b0e433a3c953dea54ffff22a449b487698f7e046f7a2020d9e",
+  "size": 9779088,
+  "changelog": "跟随上游 Antunes 4.7：音效/均衡器补到 FLAC、AutoMix 收尾防卡死、频谱与底栏玻璃同步、设置导航与滚动恢复、竖屏下拉修复；iOS 视频壁纸上游移除（图片壁纸保留）；双播放器底栏继续去掉。"
+}

@@ -66,7 +66,7 @@ diff --git aa/Sources/Kumone/Core/Storage/StorageSpaceModel.swift bb/Sources/Kum
 index c009913..b736d51 100644
 --- aa/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
 +++ bb/Sources/Kumone/Core/Storage/StorageSpaceModel.swift
-@@ -18,7 +18,9 @@ final class StorageSpaceModel: ObservableObject {
+@@ -18,7 +18,9 @@ final class StorageSpaceModel: Observabl
          self.images = images
          let musicCaches = Self.musicCacheDirectories
          self.reader = reader ?? StorageUsageReader(

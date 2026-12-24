@@ -1,0 +1,26 @@
+diff --git aa/Sources/Kumone/Core/Player/MeloMix/AutoMixAudioAnalyzer.swift bb/Sources/Kumone/Core/Player/MeloMix/AutoMixAudioAnalyzer.swift
+index 87730d2..d4d6d65 100644
+--- aa/Sources/Kumone/Core/Player/MeloMix/AutoMixAudioAnalyzer.swift
++++ bb/Sources/Kumone/Core/Player/MeloMix/AutoMixAudioAnalyzer.swift
+@@ -627,7 +627,20 @@ actor AutoMixAudioAnalyzer {
+         if let model {
+             return model
+         }
+-        guard let modelURL = Bundle.module.url(forResource: "BeatNetBDA", withExtension: "mlpackage", subdirectory: "BeatNet") else {
++        // imusic 插件里 KumoneCore 静态链进 framework，SwiftPM 的
++        // Kumone_KumoneCore.bundle 不会嵌进来，Bundle.module 求值即
++        // fatalError。模型以文件夹形式放在 framework 根目录的 BeatNet/，
++        // 改从 Bundle(for:) 多路查找；Bundle.main 保留作独立 App 兜底。
++        let framework = Bundle(for: BeatNetFeatureExtractor.self)
++        let candidates: [URL?] = [
++            framework.url(forResource: "BeatNetBDA", withExtension: "mlpackage", subdirectory: "BeatNet"),
++            framework.url(forResource: "BeatNetBDA", withExtension: "mlpackage"),
++            framework.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:))?.url(forResource: "BeatNetBDA", withExtension: "mlpackage", subdirectory: "BeatNet"),
++            Bundle.main.url(forResource: "BeatNetBDA", withExtension: "mlpackage", subdirectory: "BeatNet"),
++            Bundle.main.url(forResource: "BeatNetBDA", withExtension: "mlpackage"),
++            Bundle.main.url(forResource: "Kumone_KumoneCore", withExtension: "bundle").flatMap(Bundle.init(url:))?.url(forResource: "BeatNetBDA", withExtension: "mlpackage", subdirectory: "BeatNet"),
++        ]
++        guard let modelURL = candidates.compactMap({ $0 }).first else {
+             throw AutoMixAnalysisError.modelMissing
+         }
+         let configuration = MLModelConfiguration()

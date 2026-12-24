@@ -1,0 +1,1487 @@
+diff --git aa/Sources/Kumone/Core/Player/PlayerServiceIOS.swift bb/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
+index ea7f540..4bfc4ea 100644
+--- aa/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
++++ bb/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
+@@ -463,12 +463,6 @@ final class PlayerService: ObservableObj
+ 
+     func play(tracks: [Track], source: PlaySource, startAt track: Track? = nil,
+               context: PlayContext? = nil, preferCurrentOfficial: Bool? = nil) {
+-        #if os(iOS)
+-        if let target = DualPlayback.explicitTarget, target !== self {
+-            target.play(tracks: tracks, source: source, startAt: track, context: context, preferCurrentOfficial: preferCurrentOfficial)
+-            return
+-        }
+-        #endif
+         let preferred = preferCurrentOfficial ?? startsWithCurrentOfficial
+         let tracks = tracks.map { $0.preferringActiveOfficial(preferred) }
+         beginPlaybackIntent()
+diff --git aa/Sources/Kumone/Features/Detail/GradientCollectionPage.swift bb/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
+index 0b47f98..c2ffae8 100644
+--- aa/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
++++ bb/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
+@@ -519,7 +519,6 @@ struct GradientCollectionPage<Tools: Vie
+         }
+         .labelStyle(.iconOnly)
+         .disabled(!canPlay)
+-        .dualPlaylistMenu(play)
+         Button { favorite?() } label: {
+             Label(isFavorite ? "取消收藏" : "收藏", systemImage: isFavorite ? "heart.fill" : "heart")
+         }
+@@ -655,7 +654,6 @@ struct GradientCollectionPage<Tools: Vie
+             .disabled(!canPlay)
+             .opacity(canPlay ? 1 : 0.5)
+             .accessibilityLabel("播放全部")
+-            .dualPlaylistMenu(play)
+             CollectionShuffleButton(enabled: canPlay, fallback: favoriteBackground, action: shuffle)
+         }
+         .font(.system(size: 21, weight: .medium))
+diff --git aa/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift bb/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
+index 3efd140..14353ef 100644
+--- aa/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
++++ bb/Sources/Kumone/Features/Detail/LocalPlaylistDetailView.swift
+@@ -530,10 +530,6 @@ struct LocalPlaylistDetailView: View {
+                             .buttonStyle(.borderedProminent)
+                             .controlSize(.small)
+                             .disabled(tracks.isEmpty)
+-                            .dualPlaylistMenu {
+-                                for e in playlist.entries { e.hydratePlaybackMetadata() }
+-                                PlayerService.shared.play(tracks: tracks, source: .playlist(0), context: .playlist(id: 0, name: playlist.name))
+-                            }
+                             Button {
+                                 for e in playlist.entries { e.hydratePlaybackMetadata() }
+                                 player.playShuffled(tracks: tracks, source: .playlist(0), context: .playlist(id: 0, name: playlist.name))
+diff --git aa/Sources/Kumone/Features/Detail/PlaylistDetailView.swift bb/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+index 03c7d2f..0f636b2 100644
+--- aa/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
++++ bb/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
+@@ -1003,7 +1003,6 @@ struct PlaylistDetailView: View {
+                 }
+                 .buttonStyle(.pressable)
+                 .disabled(playable.isEmpty)
+-                .dualPlaylistMenu { PlayerService.shared.play(tracks: playable, source: .playlist(playlistID), context: .playlist(id: playlistID, name: detail.name)) }
+ 
+                 if isPlaylistActionVisible("shuffle") {
+                     shuffleButton(detail)
+@@ -1143,7 +1142,6 @@ struct PlaylistDetailView: View {
+             }
+             .buttonStyle(.pressable)
+             .disabled(playable.isEmpty)
+-            .dualPlaylistMenu { PlayerService.shared.play(tracks: playable, source: .playlist(playlistID), context: .playlist(id: playlistID, name: detail.name)) }
+ 
+             #if os(iOS)
+             if isPlaylistActionVisible("shuffle") {
+diff --git aa/Sources/Kumone/Features/IOSMainWindow.swift bb/Sources/Kumone/Features/IOSMainWindow.swift
+index 98805cc..55b7e82 100644
+--- aa/Sources/Kumone/Features/IOSMainWindow.swift
++++ bb/Sources/Kumone/Features/IOSMainWindow.swift
+@@ -1,11 +1,13 @@
+ import Combine
+ import SwiftUI
++#if canImport(UIKit)
++import UIKit
++#endif
+ 
+ #if os(iOS)
+ public struct IOSMainWindow: View {
+-    @ObservedObject private var decks = DualPlayback.shared
+     public init() {}
+-    public var body: some View { IOSPlaybackWindow(player: decks.focused) }
++    public var body: some View { IOSPlaybackWindow(player: PlayerService.shared) }
+ }
+ 
+ private var isIOS16System: Bool {
+@@ -23,7 +25,6 @@ private struct IOSPlaybackWindow: View {
+             _interfaceSize = State(initialValue: UIScreen.main.bounds.size)
+         }
+     }
+-    @AppStorage("dualPlayerBar") private var dualBar = false
+     @ObservedObject private var account = AccountStore.shared
+     @ObservedObject private var qqAuth = QQMusicAuth.shared
+     @ObservedObject private var settings = SettingsManager.shared
+@@ -90,11 +91,6 @@ private struct IOSPlaybackWindow: View {
+ 
+     var body: some View {
+         gatedBody
+-            .onChange(of: dualBar) { DualPlayback.shared.configure($0) }
+-            .onChange(of: ObjectIdentifier(player)) { _ in
+-                artworkStore.follow(player)
+-                player.startsWithCurrentOfficial = followsCurrentOfficial
+-            }
+             .background(TouchFeedbackHost())
+             .modifier(FavoriteDestinationPresenter(enabled: !player.showNowPlaying))
+             .tint(Theme.accent)
+@@ -351,7 +347,7 @@ private struct IOSPlaybackWindow: View {
+     }
+ 
+     private var usesIPadSidebar: Bool {
+-        UIDevice.current.userInterfaceIdiom == .pad && showsBottomNavigation && !verticalTabBar && !dualBar
++        UIDevice.current.userInterfaceIdiom == .pad && showsBottomNavigation
+     }
+ 
+     @ViewBuilder
+@@ -413,7 +409,7 @@ private struct IOSPlaybackWindow: View {
+         // Kumone 原版的原生底栏 + 底部 accessory 播放控制器；旧的自定义
+         // 底栏、头像折叠、歌词胶囊和自绘迷你播放条都不再构建。
+         Group {
+-            if !dualBar, !verticalTabBar, safariTabBar, #available(iOS 26.0, *) {
++            if safariTabBar, #available(iOS 26.0, *) {
+                 if customGlass {
+                     customSafariInterface
+                 } else {
+@@ -606,140 +602,375 @@ private struct IOSPlaybackWindow: View {
+         }
+     }
+ 
+-    /// 尺寸从偏好值里补进来；为 0 时按竖屏排版（此时不选横屏布局，避免闪一下再摆正）。
+-    private func customTabContent(size: CGSize) -> some View {
+-        Group {
+-            let isLandscape = size.width > size.height && size.width >= 500
+-                && (UIDevice.current.userInterfaceIdiom != .phone || windowVerticalSizeClass == .compact)
+-            let hasTrack = (player.miniPlayerTrack != nil)
+-            let showsBottomBar = showsBottomNavigation || (lyricsOpen && hasTrack)
+-            let playerOnly = hasTrack && !showsBottomBar
+-            let horizontal = isLandscape && hasTrack && showsBottomBar
+-            let equalWidth = horizontal && !lyricsOpen
+-            let sideInset: CGFloat = 18
+-            let gap: CGFloat = 10
+-            let layout = horizontal
+-                ? AnyLayout(HStackLayout(spacing: gap))
+-                : AnyLayout(VStackLayout(spacing: Theme.Layout.FloatingChrome.barSpacing))
+-            // 横屏关歌词时平分；开歌词则保留原来的 46:54。
+-            let playerWidth = equalWidth
+-                ? max(0, (size.width - sideInset * 2 - gap) / 2)
+-                : max(240, size.width * 0.46 - sideInset)
+-            let barHeight = Theme.Layout.FloatingChrome.tabBarHeight
+-            let bottomOffset: CGFloat = -14
+-            let landscapeBottomInset: CGFloat = 20
+-            let chromeHeight = verticalTabBar
+-                ? Theme.Layout.FloatingChrome.miniPlayerHeight
+-                : barHeight + (!horizontal && hasTrack && showsBottomBar
+-                    ? Theme.Layout.FloatingChrome.miniPlayerHeight + Theme.Layout.FloatingChrome.barSpacing : 0)
+-            let landscapeBreathing: CGFloat = 8
+-            let clearance: CGFloat = {
+-                if isReadingConversation { return 0 }
+-                if dualBar { return isLandscape && size.width >= 600 ? 64 : 132 }
+-                guard verticalTabBar || hasTrack || showsBottomBar else {
+-                    return Theme.Layout.scrollBreathingMargin
+-                }
+-                if isLandscape {
+-                    return chromeHeight + landscapeBreathing
+-                }
+-                return chromeHeight + (verticalTabBar ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
+-            }()
+-
+-            ZStack {
+-                // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
+-                // （见 `renderedTabs` 的注释），露出的也是页面同色而不是窗口白。
+-                Color.clear
+-                    .background(pageBackground(activeTab))
+-                if settings.showHome {
+-                    page(.home, width: size.width) { tabStack(.home) { HomeView() } }
+-                }
+-                if settings.showExplore {
+-                    page(.explore, width: size.width) { tabStack(.explore) { ExploreView() } }
+-                }
+-                if settings.showFM {
+-                    page(.fm, width: size.width) { tabStack(.fm) { FMView() } }
++    /// 拆开 customTabContent 的布局参数，避免页面、底栏和折叠导航
++    /// 全部挤在一个 ViewBuilder 表达式里触发类型推断超时。
++    private struct CustomTabMetrics {
++        let isLandscape: Bool
++        let hasTrack: Bool
++        let showsBottomBar: Bool
++        let playerOnly: Bool
++        let horizontal: Bool
++        let equalWidth: Bool
++        let sideInset: CGFloat
++        let gap: CGFloat
++        let playerWidth: CGFloat
++        let barHeight: CGFloat
++        let bottomOffset: CGFloat
++        let lyricSlot: Bool
++        let foldedNav: Bool
++        let foldedPlayerWidth: CGFloat?
++        let clearance: CGFloat
++        let chromeBottomPadding: CGFloat
++        let pageWidth: CGFloat
++
++        var layout: AnyLayout {
++            if horizontal {
++                return AnyLayout(HStackLayout(spacing: gap))
++            }
++            return AnyLayout(
++                VStackLayout(
++                    alignment: .leading,
++                    spacing: Theme.Layout.FloatingChrome.barSpacing
++                )
++            )
++        }
++    }
++    private static func customTabChromeHeight(horizontal: Bool,
++                                              hasTrack: Bool,
++                                              showsBottomBar: Bool,
++                                              foldedNav: Bool,
++                                              lyricSlot: Bool,
++                                              barHeight: CGFloat) -> CGFloat {
++        if horizontal {
++            return barHeight
++        }
++
++        var height: CGFloat = 0
++        if hasTrack {
++            height += Theme.Layout.FloatingChrome.miniPlayerHeight
++        }
++        if showsBottomBar {
++            if foldedNav {
++                if lyricSlot {
++                    height += Theme.Layout.FloatingChrome.barSpacing + barHeight
++                } else if !hasTrack {
++                    height += Theme.Layout.FloatingChrome.miniPlayerHeight
+                 }
+-                if settings.showSearch {
+-                    page(.search, width: size.width) { tabStack(.search) { SearchView(query: "") } }
++            } else {
++                if hasTrack {
++                    height += Theme.Layout.FloatingChrome.barSpacing
+                 }
+-                page(.library, width: size.width) { tabStack(.library) { IOSLibraryView(showLogin: $showLogin) } }
++                height += barHeight
+             }
++        }
++        return height
++    }
++
++    /// 尺寸从偏好值里补进来；为 0 时按竖屏排版（此时不选横屏布局，避免闪一下再摆正）。
++    private func customTabContent(size: CGSize) -> some View {
++        let isLandscape: Bool = size.width > size.height && size.width >= 500
++            && (UIDevice.current.userInterfaceIdiom != .phone || windowVerticalSizeClass == .compact)
++        let hasTrack: Bool = player.miniPlayerTrack != nil
++        let showsBottomBar: Bool = showsBottomNavigation || (lyricsOpen && hasTrack)
++        let playerOnly: Bool = hasTrack && !showsBottomBar
++        let horizontal: Bool = isLandscape && hasTrack && showsBottomBar
++        let equalWidth: Bool = horizontal && !lyricsOpen
++        let sideInset: CGFloat = 18
++        let gap: CGFloat = 10
++
++        // 横屏关歌词时平分；开歌词则保留原来的 46:54。
++        let playerWidth: CGFloat
++        if equalWidth {
++            playerWidth = max(0, (size.width - sideInset * 2 - gap) / 2)
++        } else {
++            playerWidth = max(240, size.width * 0.46 - sideInset)
++        }
++
++        let barHeight: CGFloat = Theme.Layout.FloatingChrome.tabBarHeight
++        // 插件环境：安全区底边下方紧挨宿主 Gnoix 底栏，不能再像独立
++        // App 那样用 -14 往 34pt Home Indicator 区里扎。改走 Theme 预留
++        // 的 bottomMargin（6），播放栏落在宿主底栏上方 6pt；clearance
++        // 公式引用 bottomOffset，会自动跟着变。
++        let bottomOffset: CGFloat = Theme.Layout.FloatingChrome.bottomMargin
++        // imusic 1.2.2：竖屏导航折叠成小房子胶囊，与播放栏同一排等高
++        // 齐平（播放栏向左收缩让位，相距约一毫米），不再额外占一排。
++        // clearance 只按实际占位算：有歌词条时歌词排仍占位；没歌词时
++        // 只有胶囊那一排（与播放栏同高）。
++        let lyricSlot: Bool = lyricsOpen && hasTrack
++        let foldedNav: Bool = !horizontal && showsBottomNavigation
++
++        // 折叠时播放栏宽度 = 整行减去小房子胶囊和一毫米缝；尺寸还没
++        // 补进来（首帧为 0）时不钉宽度，避免闪成 0 宽。
++        let foldedPlayerWidth: CGFloat?
++        if foldedNav && size.width > 0 {
++            foldedPlayerWidth = max(
++                0,
++                size.width - sideInset * 2 - FoldedNavSlot.capsuleWidth - 6
++            )
++        } else {
++            foldedPlayerWidth = nil
++        }
++
++        let chromeHeight: CGFloat = Self.customTabChromeHeight(
++            horizontal: horizontal,
++            hasTrack: hasTrack,
++            showsBottomBar: showsBottomBar,
++            foldedNav: foldedNav,
++            lyricSlot: lyricSlot,
++            barHeight: barHeight
++        )
++        let clearanceBottomOffset: CGFloat = bottomOffset
++        let clearance: CGFloat
++        if isReadingConversation {
++            clearance = 0
++        } else if hasTrack || showsBottomBar {
++            clearance = chromeHeight
++                + clearanceBottomOffset
++                + Theme.Layout.FloatingChrome.extraPadding
++        } else {
++            clearance = Theme.Layout.scrollBreathingMargin
++        }
++        let chromeBottomPadding: CGFloat = bottomOffset
++        let metrics = CustomTabMetrics(
++            isLandscape: isLandscape,
++            hasTrack: hasTrack,
++            showsBottomBar: showsBottomBar,
++            playerOnly: playerOnly,
++            horizontal: horizontal,
++            equalWidth: equalWidth,
++            sideInset: sideInset,
++            gap: gap,
++            playerWidth: playerWidth,
++            barHeight: barHeight,
++            bottomOffset: bottomOffset,
++            lyricSlot: lyricSlot,
++            foldedNav: foldedNav,
++            foldedPlayerWidth: foldedPlayerWidth,
++            clearance: clearance,
++            chromeBottomPadding: chromeBottomPadding,
++            pageWidth: size.width
++        )
++
++        return Group {
++            customTabRoot(metrics)
++        }
++        .animation(!isIOS16System && player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
++    }
++
++    private func customTabRoot(_ metrics: CustomTabMetrics) -> some View {
++        customTabPages(width: metrics.pageWidth)
+             // 顶栏靠这个判断要不要换成渐进模糊；这里只取几何方向，和底栏
+             // 的 `horizontal`（还要求有正在播放的歌）解耦。
+             .frame(maxWidth: .infinity, maxHeight: .infinity)
+-            .environment(\.isLandscapeWindow, isLandscape)
+-            .environment(\.floatingChromeClearance, clearance)
++            .environment(\.isLandscapeWindow, metrics.isLandscape)
++            .environment(\.floatingChromeClearance, metrics.clearance)
+             .environment(\.miniPlayerFrame, miniPlayerFrame)
+             .overlay(alignment: .bottom) {
+-                Group {
+-                if !isReadingConversation && (dualBar || verticalTabBar) {
+-                    VerticalBottomDock(items: visibleTabItems, selection: tabSelection,
+-                                       onReselect: { popToRoot($0) }, transitionNamespace: nowPlayingTransition,
+-                                       bottomPadding: landscapeBottomInset, size: size, dual: dualBar)
+-                        .ignoresSafeArea(.container, edges: .bottom)
+-                } else if !isReadingConversation {
+-                layout {
+-                    if hasTrack {
+-                        IOSMiniPlayerBar(presentation: .legacyOverlay,
+-                                         overlayHeight: horizontal || playerOnly ? barHeight : nil,
+-                                         morphNamespace: horizontal ? barGlass : nil)
+-                            .nowPlayingTransitionSource(in: nowPlayingTransition)
+-                            .frame(width: horizontal ? playerWidth : nil)
+-                            // 把播放条中线报给详情页，横屏封面据此决定高度。
+-                            .background {
+-                                GeometryReader { proxy in
+-                                    Color.clear.preference(
+-                                        key: MiniPlayerFramePreference.self,
+-                                        value: proxy.frame(in: .global)
+-                                    )
+-                                }
+-                            }
+-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+-                    }
++                customTabBottomChrome(metrics)
++            }
++            // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
++            // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
++            .background { pageBackground(activeTab).ignoresSafeArea() }
++    }
+ 
+-                    if showsBottomBar {
+-                        GeometryReader { bottom in
+-                            // 底栏展开状态关在这一层：动画帧只重画底栏，不再带着
+-                            // 上面四个板块的页面一起重算（卡死根因）。
+-                            BottomBarSlot { expanded, morphing in
+-                                bottomBar(width: bottom.size.width,
+-                                          tabBarExpanded: expanded,
+-                                          morphing: morphing,
+-                                          // 横屏：两片玻璃要和迷你播放条待在同一个
+-                                          // 容器里才会互相吸；容器由外层统一提供。
+-                                          wrapsGlassContainer: !horizontal)
+-                            }
+-                        }
+-                        .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
++    private func customTabPages(width: CGFloat) -> some View {
++        ZStack {
++            // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
++            // （见 `renderedTabs` 的注释），露出的也是页面同色而不是窗口白。
++            Color.clear
++                .background(pageBackground(activeTab))
++            if settings.showHome {
++                page(.home, width: width) { tabStack(.home) { HomeView() } }
++            }
++            if settings.showExplore {
++                page(.explore, width: width) { tabStack(.explore) { ExploreView() } }
++            }
++            if settings.showFM {
++                page(.fm, width: width) { tabStack(.fm) { FMView() } }
++            }
++            if settings.showSearch {
++                page(.search, width: width) { tabStack(.search) { SearchView(query: "") } }
++            }
++            page(.library, width: width) { tabStack(.library) { IOSLibraryView(showLogin: $showLogin) } }
++        }
++    }
++
++    private func customTabBottomChrome(_ metrics: CustomTabMetrics) -> some View {
++        Group {
++            if !isReadingConversation {
++                ZStack(alignment: .bottomTrailing) {
++                    customTabChromeRows(metrics)
++                    foldedNavOverlay(metrics)
++                }
++                // 歌词栏出现/消失时小房子随播放栏上下移动，
++                // 与歌词条进出一起平滑过渡，不要跳变。
++                .animation(AppAnimation.standard, value: metrics.lyricSlot)
++            }
++        }
++        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
++        .modifier(IOS26DockColorSync(colorScheme: resolvedColorScheme))
++        .animation(
++            isIOS16System
++                ? (ios16ColdStartSettled && metrics.pageWidth > 0 && player.activeQishuiScene == nil ? AppAnimation.standard : nil)
++                : nil,
++            value: player.miniPlayerTrack != nil
++        )
++        .background {
++            GeometryReader { geo in
++                Color.clear.preference(key: InterfaceSizeKey.self, value: geo.size)
++            }
++            .allowsHitTesting(false)
++        }
++        // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
++        .ignoresSafeArea(.keyboard, edges: .bottom)
++    }
++
++    @ViewBuilder
++    private func customTabChromeRows(_ metrics: CustomTabMetrics) -> some View {
++        let layout: AnyLayout = metrics.layout
++        layout {
++            if metrics.horizontal {
++                miniPlayerSlot(hasTrack: metrics.hasTrack,
++                               horizontal: metrics.horizontal,
++                               playerOnly: metrics.playerOnly,
++                               barHeight: metrics.barHeight,
++                               playerWidth: metrics.playerWidth)
++                bottomBarSlot(showsBottomBar: metrics.showsBottomBar,
++                              horizontal: metrics.horizontal,
++                              equalWidth: metrics.equalWidth,
++                              playerWidth: metrics.playerWidth,
++                              barHeight: metrics.barHeight)
++            } else if metrics.foldedNav {
++                // 导航折叠成小房子胶囊（见 FoldedNavSlot），始终与
++                // 缩短的播放栏同排等高齐平、相距约一毫米；歌词条
++                // 开启时换到播放栏下面单独占一排，整行宽。
++                miniPlayerSlot(hasTrack: metrics.hasTrack,
++                               horizontal: metrics.horizontal,
++                               playerOnly: metrics.playerOnly,
++                               barHeight: metrics.barHeight,
++                               playerWidth: metrics.playerWidth,
++                               foldedWidth: metrics.foldedPlayerWidth)
++                if metrics.lyricSlot {
++                    lyricRowSlot(barHeight: metrics.barHeight)
++                }
++            } else {
++                bottomBarSlot(showsBottomBar: metrics.showsBottomBar,
++                              horizontal: metrics.horizontal,
++                              equalWidth: metrics.equalWidth,
++                              playerWidth: metrics.playerWidth,
++                              barHeight: metrics.barHeight)
++                miniPlayerSlot(hasTrack: metrics.hasTrack,
++                               horizontal: metrics.horizontal,
++                               playerOnly: metrics.playerOnly,
++                               barHeight: metrics.barHeight,
++                               playerWidth: metrics.playerWidth)
++            }
++        }
++        // 折叠布局下 chrome 占位内的空隙（歌词排与播放栏之间等）也吃
++        // 点击，别让点击漏到底下的内容上（同上游底栏整行背景的做法）。
++        .background {
++            if metrics.foldedNav {
++                Color.clear.contentShape(Rectangle()).onTapGesture {}
++            }
++        }
++        // 横屏时播放控制器就在底栏左边一格，让它和歌词/板块胶囊进同一个
++        // 玻璃容器 —— 按住放大时它们会像原生底栏那样连出一道颈。
++        .modifier(PlayerGlassMerger(enabled: metrics.horizontal))
++        // 没歌词排时整块 chrome 宽度只剩缩短的播放栏，父层 ZStack
++        // 右对齐会把播放栏推到右边与小房子重叠；钉满宽左对齐，
++        // 播放栏始终向左缩进，关歌词也不右移。
++        .frame(maxWidth: .infinity, alignment: .leading)
++        .padding(.horizontal, metrics.sideInset)
++        // 插件环境统一从安全区底边量 bottomOffset（横屏也不再锚物理屏幕底，
++        // 否则会压到宿主底栏上）。
++        .padding(.bottom, metrics.chromeBottomPadding)
++    }
++
++    @ViewBuilder
++    private func foldedNavOverlay(_ metrics: CustomTabMetrics) -> some View {
++        if metrics.foldedNav {
++            FoldedNavSlot(items: visibleTabItems,
++                          selection: $selectedTab,
++                          activeTab: activeTab,
++                          dark: resolvedColorScheme == .dark,
++                          namespace: barGlass,
++                          sideInset: metrics.sideInset,
++                          bottomPadding: metrics.bottomOffset
++                              + (metrics.lyricSlot
++                                  ? metrics.barHeight
++                                      + Theme.Layout.FloatingChrome.barSpacing
++                                  : 0),
++                          onReselect: { tab in
++                              popToRoot(tab) },
++                          onOpenSearch: { openSearch() })
++        }
++    }
++
++    // imusic 1.2.0：竖屏底部两排互换——导航排在上、迷你播放栏贴最底；
++    // 横屏保持上游原样（播放栏左、导航右，玻璃合并与详情页偏移都按此写的）。
++    // 两块抽成函数按 horizontal 决定顺序；总高度/间距/clearance 公式不变。
++    @ViewBuilder
++    private func miniPlayerSlot(hasTrack: Bool, horizontal: Bool,
++                                playerOnly: Bool, barHeight: CGFloat,
++                                playerWidth: CGFloat,
++                                foldedWidth: CGFloat? = nil) -> some View {
++        if hasTrack {
++            IOSMiniPlayerBar(presentation: .legacyOverlay,
++                             overlayHeight: horizontal || playerOnly ? barHeight : nil,
++                             morphNamespace: horizontal ? barGlass : nil)
++                .nowPlayingTransitionSource(in: nowPlayingTransition)
++                .frame(width: horizontal ? playerWidth : foldedWidth)
++                // 把播放条中线报给详情页，横屏封面据此决定高度。
++                .background {
++                    GeometryReader { proxy in
++                        Color.clear.preference(
++                            key: MiniPlayerFramePreference.self,
++                            value: proxy.frame(in: .global)
++                        )
+                     }
+                 }
+-                // 横屏时播放控制器就在底栏左边一格，让它和歌词/板块胶囊进同一个
+-                // 玻璃容器 —— 按住放大时它们会像原生底栏那样连出一道颈。
+-                .modifier(PlayerGlassMerger(enabled: horizontal))
+-                .padding(.horizontal, sideInset)
+-                // 横屏从屏幕底量 20pt，和竖屏的 34pt 安全区减去 14pt 一致。
+-                .padding(.bottom, isLandscape ? landscapeBottomInset : bottomOffset)
+-                }
+-                }
+-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+-                .modifier(IOS26DockColorSync(colorScheme: resolvedColorScheme))
+-                .animation(
+-                    isIOS16System
+-                        ? (ios16ColdStartSettled && size.width > 0 && player.activeQishuiScene == nil ? AppAnimation.standard : nil)
+-                        : nil,
+-                    value: player.miniPlayerTrack != nil
+-                )
+-                // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
+-                .ignoresSafeArea(.keyboard, edges: .bottom)
+-                .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [])
++                .transition(.move(edge: .bottom).combined(with: .opacity))
++        }
++    }
++
++    @ViewBuilder
++    private func bottomBarSlot(showsBottomBar: Bool, horizontal: Bool,
++                               equalWidth: Bool, playerWidth: CGFloat,
++                               barHeight: CGFloat) -> some View {
++        if showsBottomBar {
++            GeometryReader { bottom in
++                // 底栏展开状态关在这一层：动画帧只重画底栏，不再带着
++                // 上面四个板块的页面一起重算（卡死根因）。
++                BottomBarSlot { expanded, morphing in
++                    bottomBar(width: bottom.size.width,
++                              tabBarExpanded: expanded,
++                              morphing: morphing,
++                              // 横屏：两片玻璃要和迷你播放条待在同一个
++                              // 容器里才会互相吸；容器由外层统一提供。
++                              wrapsGlassContainer: !horizontal)
++                }
+             }
+-            // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
+-            // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
+-            .background(pageBackground(activeTab).ignoresSafeArea())
++            .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
++            .animation(player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
+         }
+-        .animation(!isIOS16System && player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
+     }
+ 
++    // imusic 1.4.1：竖屏导航折叠后，歌词条在播放栏下面单独占一排，整行宽。
++    // 整块胶囊吃点击且点了没反应：LyricStripPill 内部 allowsHitTesting(false)，
++    // 上游底栏靠外层 contentShape + onTapGesture 防穿透，折叠布局漏了这层时
++    // 点击会穿到下面的歌单（点中第一首，播放跳回队列头）。
++    @ViewBuilder
++    private func lyricRowSlot(barHeight: CGFloat) -> some View {
++        LyricStripPill(morphing: false)
++            .frame(maxWidth: .infinity)
++            .frame(height: barHeight)
++            .clipShape(Capsule(style: .continuous))
++            .contentShape(Capsule(style: .continuous))
++            .nativeGlassCapsule()
++            .glassMorphID("lyric", in: barGlass)
++            .onTapGesture {}
++            .transition(.move(edge: .bottom).combined(with: .opacity))    }
++
+     /// The bottom row, laid out the way Android's `.bar-row` does it. The two
+     /// slots have complementary widths that add up to the row, so they animate
+     /// against each other: one grows exactly as much as the other shrinks.
+@@ -1373,7 +1604,7 @@ enum IOSTab: String, Hashable {
+     case home, explore, fm, search, library
+ }
+ 
+-extension IOSPlaybackWindow {
++extension IOSMainWindow {
+     private var tabItems: [GlassTabBar.Item] {
+         let bold = bottomBarIconWeight == "bold"
+         return [
+@@ -1616,6 +1847,363 @@ private struct BottomBarSlot<Content: Vi
+     }
+ }
+ 
++/// 快速切换账号弹层内容：「我的」页顶栏 person.2 与底部小房子弹出选项
++/// 共用同一份（imusic 1.2.2 抽出），账号列表与切换动作都是上游原实现。
++private struct QuickAccountPopoverContent: View {
++    @Binding var isPresented: Bool
++    @EnvironmentObject private var account: AccountStore
++    @ObservedObject private var qqAuth = QQMusicAuth.shared
++    @ObservedObject private var extraAuth = ExtraPlatformAuthStore.shared
++
++    private struct QuickAccountItem: Identifiable {
++        let id: String
++        let nickname: String
++        let platformLabel: String
++        let avatarURL: URL?
++        let isActive: Bool
++        /// 这份保存的登录已经被平台判成过期，需要在名字后面提示重新登录。
++        var isExpired: Bool = false
++        let onSelect: () -> Void
++    }
++
++    private var quickAccountItems: [QuickAccountItem] {
++        var items: [QuickAccountItem] = []
++        for saved in account.savedAccounts {
++            let isActive = account.hasAuthCookie && account.authenticatedAccountID == saved.id
++            items.append(QuickAccountItem(
++                id: "ne:\(saved.id)",
++                nickname: saved.nickname.isEmpty ? "网易云账号" : saved.nickname,
++                platformLabel: "网易云",
++                avatarURL: saved.avatarUrl?.resizedImageURL(80),
++                isActive: isActive,
++                isExpired: AccountSessionHealth.isExpired(platform: .netease, id: String(saved.id)),
++                onSelect: {
++                    isPresented = false
++                    guard !isActive else { return }
++                    Task {
++                        do {
++                            try await account.switchSavedAccount(saved.id)
++                        } catch {
++                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
++                        }
++                    }
++                }
++            ))
++        }
++        for saved in qqAuth.savedAccounts {
++            let isActive = !account.hasAuthCookie && qqAuth.isLoggedIn && qqAuth.uin == saved.id
++            items.append(QuickAccountItem(
++                id: "qq:\(saved.id)",
++                nickname: saved.nickname.isEmpty ? "QQ音乐用户" : saved.nickname,
++                platformLabel: "QQ 音乐",
++                avatarURL: URL(string: saved.avatarURL),
++                isActive: isActive,
++                isExpired: AccountSessionHealth.isExpired(platform: .qq, id: saved.id),
++                onSelect: {
++                    isPresented = false
++                    guard !isActive else { return }
++                    Task {
++                        do {
++                            try await qqAuth.switchAccount(saved.id)
++                            await qqAuth.refreshLibrary()
++                            ToastCenter.shared.show("已切换至 QQ 音乐")
++                        } catch {
++                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
++                        }
++                    }
++                }
++            ))
++        }
++        for saved in extraAuth.savedAccounts {
++            let isActive = !account.hasAuthCookie && !qqAuth.isLoggedIn && extraAuth.isLoggedIn && extraAuth.activeAccountID == saved.id
++            items.append(QuickAccountItem(
++                id: "ex:\(saved.id)",
++                nickname: saved.nickname.isEmpty ? "\(saved.platform.displayName)用户" : saved.nickname,
++                platformLabel: saved.platform.displayName,
++                avatarURL: URL(string: saved.avatarURL),
++                isActive: isActive,
++                isExpired: AccountSessionHealth.isExpired(platform: saved.platform, id: saved.userID),
++                onSelect: {
++                    isPresented = false
++                    guard !isActive else { return }
++                    Task {
++                        do {
++                            try await extraAuth.switchAccount(saved.id)
++                            ToastCenter.shared.show("已切换至 \(saved.platform.displayName)")
++                        } catch {
++                            ToastCenter.shared.show("切换失败：\(error.localizedDescription)")
++                        }
++                    }
++                }
++            ))
++        }
++        return items.sorted { lhs, rhs in
++            if lhs.isActive != rhs.isActive { return lhs.isActive }
++            return false
++        }
++    }
++
++    var body: some View {
++        let content = VStack(spacing: 2) {
++            if quickAccountItems.isEmpty {
++                Text("暂无已登录账号")
++                    .font(.system(size: 13))
++                    .foregroundStyle(.secondary)
++                    .frame(maxWidth: .infinity)
++                    .padding(.vertical, 12)
++            } else {
++                ForEach(quickAccountItems) { item in
++                    Button(action: item.onSelect) {
++                        HStack(spacing: 10) {
++                            if let avatarURL = item.avatarURL {
++                                CachedAsyncImage(url: avatarURL, animated: false)
++                                    .frame(width: 30, height: 30)
++                                    .clipShape(Circle())
++                            } else {
++                                Image(systemName: "person.crop.circle.fill")
++                                    .resizable()
++                                    .scaledToFit()
++                                    .frame(width: 30, height: 30)
++                                    .foregroundStyle(.secondary)
++                            }
++                            VStack(alignment: .leading, spacing: 2) {
++                                Text(item.nickname)
++                                    .font(.system(size: 14, weight: .semibold))
++                                    .foregroundStyle(.primary)
++                                    .lineLimit(1)
++                                if item.isExpired {
++                                    Text("（登录过期，请重新登录）")
++                                        .font(.system(size: 11))
++                                        .foregroundStyle(.orange)
++                                        .lineLimit(1)
++                                }
++                                Text(item.platformLabel)
++                                    .font(.system(size: 11))
++                                    .foregroundStyle(.secondary)
++                                    .lineLimit(1)
++                            }
++                            Spacer(minLength: 4)
++                            if item.isActive {
++                                Image(systemName: "checkmark")
++                                    .font(.system(size: 13, weight: .semibold))
++                                    .foregroundStyle(Theme.accent)
++                            }
++                        }
++                        .padding(.horizontal, 10)
++                        .padding(.vertical, 9)
++                        .frame(maxWidth: .infinity, alignment: .leading)
++                        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
++                    }
++                    .buttonStyle(.plain)
++                }
++            }
++        }
++        .padding(6)
++        .frame(width: 244)
++
++        if #available(iOS 16.4, *) {
++            content.presentationCompactAdaptation(.popover)
++        } else {
++            content
++        }
++    }
++}
++
++/// imusic 1.2.2：竖屏导航折叠。小房子胶囊与播放栏同一排等高齐平
++/// （播放栏向左收缩，相距约一毫米），点一下向上弹出竖排选项胶囊：
++/// 账号切换、搜索、主页、我的（只列设置里开启的板块）。图标样式与
++/// 配色全部原生原样。展开状态关在这一层，动画帧只重画它自己
++/// （同 BottomBarSlot 的理由）。
++private struct FoldedNavSlot: View {
++    /// 小房子胶囊尺寸：宽 68、高与迷你播放栏一致，两者齐平。
++    static let capsuleWidth: CGFloat = 68
++    static let capsuleHeight: CGFloat = Theme.Layout.FloatingChrome.miniPlayerHeight
++
++    let items: [GlassTabBar.Item]
++    @Binding var selection: IOSTab
++    let activeTab: IOSTab
++    let dark: Bool
++    let namespace: Namespace.ID
++    let sideInset: CGFloat
++    let bottomPadding: CGFloat
++    var onReselect: (IOSTab) -> Void = { _ in }
++    var onOpenSearch: () -> Void = {}
++
++    @State private var expanded = false
++    @State private var showAccountPopover = false
++
++    private let spring = Animation.spring(response: 0.38, dampingFraction: 0.82)
++
++    /// 弹出选项顺序固定：账号切换、搜索、主页、我的。搜索恒定显示
++    /// （设置里关掉搜索板块时它不在 visibleTabItems 里，旧版因此漏掉）；
++    /// 主页/我的仍只列开启的板块，精选/漫游不进弹出。
++    private var orderedItems: [GlassTabBar.Item] {
++        let tabs: [IOSTab] = [.home, .library]
++        return tabs.compactMap { tab in
++            items.first { $0.tab == tab }
++        }
++    }
++
++    var body: some View {
++        ZStack(alignment: .bottomTrailing) {
++            if expanded {
++                // 点选项外收起：展开期间整屏先接住这一下点击。
++                Color.clear
++                    .contentShape(Rectangle())
++                    .onTapGesture { setExpanded(false) }
++            }
++
++            VStack(alignment: .trailing,
++                   spacing: Theme.Layout.FloatingChrome.barSpacing) {
++                if expanded {
++                    optionsCapsule
++                        .transition(.scale(scale: 0.55, anchor: .bottom)
++                            .combined(with: .opacity))
++                }
++                houseCapsule
++            }
++            .padding(.trailing, sideInset)
++            .padding(.bottom, bottomPadding)
++        }
++        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
++        .onChange(of: selection) { _ in
++            if expanded { setExpanded(false) }
++        }
++    }
++
++    private func setExpanded(_ next: Bool) {
++        withAnimation(spring) { expanded = next }
++    }
++
++    /// 小房子与弹出选项点按震动反馈。
++    private func haptic() {
++        #if canImport(UIKit)
++        UIImpactFeedbackGenerator(style: .light).impactOccurred()
++        #endif
++    }
++
++    private var houseCapsule: some View {
++        Button {
++            haptic()
++            setExpanded(!expanded)
++        } label: {
++            Image(systemName: "house")
++                .font(.system(size: 23, weight: .semibold))
++                .symbolVariant(.fill)
++                .foregroundStyle(Theme.accent)
++                .frame(width: Self.capsuleWidth, height: Self.capsuleHeight)
++                .overlay {
++                    Capsule(style: .continuous)
++                        .strokeBorder(.white.opacity(dark ? 0.08 : 0.22), lineWidth: 0.5)
++                }
++                .contentShape(Capsule(style: .continuous))
++        }
++        .buttonStyle(.plain)
++        .nativeGlassCapsule()
++        .glassMorphID("nav", in: namespace)
++        .accessibilityLabel(expanded ? "收起导航" : "展开导航")
++        // 账号切换与「我的」页顶栏 person.2 同一个入口、同一份内容。
++        .popover(isPresented: $showAccountPopover,
++                 attachmentAnchor: .rect(.bounds), arrowEdge: .bottom) {
++            QuickAccountPopoverContent(isPresented: $showAccountPopover)
++        }
++    }
++
++    private var optionsCapsule: some View {
++        VStack(spacing: 4) {
++            accountOption
++            searchOption
++            ForEach(orderedItems) { item in
++                tabOption(item)
++            }
++        }
++        .padding(4)
++        .nativeGlassCapsule()
++    }
++
++    private var accountOption: some View {
++        Button {
++            haptic()
++            setExpanded(false)
++            showAccountPopover = true
++        } label: {
++            Image(systemName: "person.2")
++                .font(.system(size: 23, weight: .semibold))
++                .foregroundStyle(Color.primary.opacity(0.8))
++                .frame(width: 56, height: 56)
++                .contentShape(Rectangle())
++        }
++        .buttonStyle(.plain)
++        .accessibilityLabel("快速切换账号")
++    }
++
++    private var searchOption: some View {
++        let isCurrent: Bool = activeTab == .search
++        let foreground: AnyShapeStyle = isCurrent
++            ? AnyShapeStyle(Theme.accent)
++            : AnyShapeStyle(Color.primary.opacity(0.8))
++        let symbolVariant: SymbolVariants = isCurrent ? .fill : .none
++        let highlightOpacity: Double = dark ? 0.16 : 0.085
++
++        return Button {
++            haptic()
++            setExpanded(false)
++            onOpenSearch()
++        } label: {
++            Image(systemName: "magnifyingglass")
++                .font(.system(size: 23, weight: .semibold))
++                .symbolVariant(symbolVariant)
++                .foregroundStyle(foreground)
++                .frame(width: 56, height: 56)
++                .background {
++                    if isCurrent {
++                        Capsule(style: .continuous)
++                            .fill(Color.primary.opacity(highlightOpacity))
++                    }
++                }
++                .contentShape(Rectangle())
++        }
++        .buttonStyle(.plain)
++        .accessibilityLabel("搜索")
++        .accessibilityAddTraits(isCurrent ? .isSelected : [])
++    }
++
++    private func tabOption(_ item: GlassTabBar.Item) -> some View {
++        let isCurrent: Bool = item.tab == activeTab
++        let foreground: AnyShapeStyle = isCurrent
++            ? AnyShapeStyle(Theme.accent)
++            : AnyShapeStyle(Color.primary.opacity(0.8))
++        let symbolVariant: SymbolVariants = isCurrent ? .fill : .none
++        let highlightOpacity: Double = dark ? 0.16 : 0.085
++
++        return Button {
++            haptic()
++            if isCurrent {
++                onReselect(item.tab)
++            } else {
++                selection = item.tab
++            }
++            setExpanded(false)
++        } label: {
++            Image(systemName: item.icon)
++                .font(.system(size: 23, weight: .semibold))
++                .symbolVariant(symbolVariant)
++                .foregroundStyle(foreground)
++                .frame(width: 56, height: 56)
++                .background {
++                    if isCurrent {
++                        Capsule(style: .continuous)
++                            .fill(Color.primary.opacity(highlightOpacity))
++                    }
++                }
++                .contentShape(Rectangle())
++        }
++        .buttonStyle(.plain)
++        .accessibilityLabel(Text(item.title))
++        .accessibilityAddTraits(isCurrent ? .isSelected : [])
++    }
++}
++
+ private enum NowPlayingTransitionID {
+     static let surface = "now-playing-surface"
+ }
+@@ -1651,7 +2239,6 @@ private struct VerticalBottomDock: View
+     /// reader makes the system scale the reader's whole-screen host (the home
+     /// page) while the player is presented.
+     let size: CGSize
+-    let dual: Bool
+     @EnvironmentObject private var player: PlayerService
+     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+     @State private var expanded = false
+@@ -1663,9 +2250,7 @@ private struct VerticalBottomDock: View
+             let inset: CGFloat = size.width < 360 ? 10 : 18
+             let isLandscape = size.width > size.height && size.width >= 600
+             let playerWidth = max(0, size.width - inset * 2 - diameter - 8)
+-            // 圆钮与板块、账号菜单共用一个锚点。竖屏双排把锚点移至主播放器行；横屏单排与底栏齐平。
+-            let triggerBottom = bottomPadding + (dual && !isLandscape ? DualPlayerDock.firstRowCenter - diameter / 2 : 0)
+-            let railBottom = triggerBottom + diameter + 8
++            let railBottom = bottomPadding + diameter + 8
+             ZStack(alignment: .bottomTrailing) {
+                 if accounts {
+                     Color.clear.contentShape(Rectangle())
+@@ -1676,30 +2261,24 @@ private struct VerticalBottomDock: View
+                         .accessibilityHidden(true)
+                 }
+ 
+-                if dual {
+-                    DualPlayerDock(landscape: isLandscape)
+-                        .nowPlayingTransitionSource(in: transitionNamespace)
+-                        .padding(.horizontal, inset)
+-                        .padding(.bottom, bottomPadding)
+-                } else if player.miniPlayerTrack != nil {
+-                    IOSMiniPlayerBar(presentation: .legacyOverlay, overlayHeight: diameter,
+-                                     verticalWidth: playerWidth)
+-                        .nowPlayingTransitionSource(in: transitionNamespace)
+-                        .background {
+-                            GeometryReader { proxy in
+-                                Color.clear.preference(key: MiniPlayerFramePreference.self,
+-                                                       value: proxy.frame(in: .global))
++                HStack(spacing: 8) {
++                    if player.miniPlayerTrack != nil {
++                        IOSMiniPlayerBar(presentation: .legacyOverlay, overlayHeight: diameter,
++                                         verticalWidth: playerWidth)
++                            .nowPlayingTransitionSource(in: transitionNamespace)
++                            .background {
++                                GeometryReader { proxy in
++                                    Color.clear.preference(key: MiniPlayerFramePreference.self,
++                                                           value: proxy.frame(in: .global))
++                                }
+                             }
+-                        }
+-                        .padding(.leading, inset)
+-                        .padding(.trailing, inset + diameter + 8)
+-                        .padding(.bottom, bottomPadding)
++                    } else {
++                        Spacer(minLength: 0)
++                    }
++                    trigger
+                 }
+-
+-                trigger
+-                    .background(VerticalDockAnchorReporter { dismissAnchors.triggerView = $0 }.allowsHitTesting(false))
+-                    .padding(.trailing, inset)
+-                    .padding(.bottom, triggerBottom)
++                .padding(.horizontal, inset)
++                .padding(.bottom, bottomPadding)
+ 
+                 // 常驻预热 UITabBarController 及其原生 Liquid Glass 背景，避免展开瞬间图标先出、背景晚一拍。
+                 VerticalGlassRail(items: items, selection: $selection, onReselect: onReselect,
+@@ -2268,13 +2847,10 @@ struct IOSMiniPlayerBar: View {
+         }
+     }
+ 
+-    private var transportWidth: CGFloat {
+-        guard let verticalWidth else { return 44 }
+-        return min(44, max(32, (verticalWidth - 112) / 4))
+-    }
+-
++    // imusic 1.4.3：恢复旧版小按钮（小一号、灰色、占宽收窄），
++    // 歌名歌手区域变宽，不被控制按钮挤。
+     private var content: some View {
+-        HStack(spacing: verticalWidth == nil ? 4 : 0) {
++        HStack(spacing: 2) {
+             summarySlot
+                 .accessibilityIdentifier("mini-player-now-playing")
+ 
+@@ -2283,10 +2859,9 @@ struct IOSMiniPlayerBar: View {
+                 // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
+                 Button(action: player.isFMMode ? player.fmTrash : player.previous) {
+                     Image(systemName: player.isFMMode ? "trash" : "backward.fill")
+-                        .font(.system(size: transportWidth < 40 ? 16 : 19, weight: .heavy))
+-                        .foregroundStyle(primaryForeground)
+-                        .frame(width: transportWidth, height: 44)
+-                        .contentShape(Rectangle())
++                        .font(.system(size: 16, weight: .semibold))
++                        .foregroundStyle(secondaryForeground)
++                        .frame(width: 34, height: 44)                        .contentShape(Rectangle())
+                 }
+                 .buttonStyle(.pressable)
+                 .accessibilityLabel(player.isFMMode ? "不喜欢，换一首" : "上一首")
+@@ -2294,10 +2869,9 @@ struct IOSMiniPlayerBar: View {
+ 
+             Button(action: player.togglePlayPause) {
+                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+-                    .font(.system(size: transportWidth < 40 ? 16 : 19, weight: .heavy))
+-                    .foregroundStyle(primaryForeground)
+-                    .frame(width: transportWidth, height: 44)
+-                    .contentShape(Rectangle())
++                    .font(.system(size: 16, weight: .semibold))
++                    .foregroundStyle(secondaryForeground)
++                    .frame(width: 34, height: 44)                    .contentShape(Rectangle())
+             }
+             .buttonStyle(.pressable)
+             .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
+@@ -2305,10 +2879,9 @@ struct IOSMiniPlayerBar: View {
+             if !presentation.isInline {
+                 Button(action: player.next) {
+                     Image(systemName: "forward.fill")
+-                        .font(.system(size: transportWidth < 40 ? 16 : 19, weight: .heavy))
+-                        .foregroundStyle(primaryForeground)
+-                        .frame(width: transportWidth, height: 44)
+-                        .contentShape(Rectangle())
++                        .font(.system(size: 16, weight: .semibold))
++                        .foregroundStyle(secondaryForeground)
++                        .frame(width: 34, height: 44)                        .contentShape(Rectangle())
+                 }
+                 .buttonStyle(.pressable)
+                 .accessibilityLabel("下一首")
+@@ -2317,18 +2890,17 @@ struct IOSMiniPlayerBar: View {
+                     showPlaybackQueue = true
+                 } label: {
+                     Image(systemName: "list.bullet")
+-                        .font(.system(size: 18, weight: .heavy))
+-                        .foregroundStyle(primaryForeground)
+-                        .frame(width: transportWidth, height: 44)
+-                        .contentShape(Rectangle())
++                        .font(.system(size: 15, weight: .semibold))
++                        .foregroundStyle(secondaryForeground)
++                        .frame(width: 34, height: 44)                        .contentShape(Rectangle())
+                 }
+                 .buttonStyle(.pressable)
+                 .accessibilityLabel("播放列表")
+                 .accessibilityIdentifier("mini-player-queue")
+             }
+         }
+-        .padding(.leading, verticalWidth == nil ? 12 : 8)
+-        .padding(.trailing, verticalWidth == nil ? 6 : 4)
++        .padding(.leading, 8)
++        .padding(.trailing, 4)
+         .padding(.vertical, 4)
+         .frame(maxWidth: .infinity)
+     }
+diff --git aa/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift bb/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
+index 7850ac1..721a307 100644
+--- aa/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
++++ bb/Sources/Kumone/Features/Pages/QQPlaylistDetailView.swift
+@@ -615,7 +615,6 @@ struct QQPlaylistDetailView: View {
+                     }
+                     .buttonStyle(.pressable)
+                     .disabled(tracks.isEmpty)
+-                    .dualPlaylistMenu { PlayerService.shared.play(tracks: orderedTracks, source: .none) }
+ 
+                     #if os(iOS)
+                     if isPlaylistActionVisible("shuffle") {
+diff --git aa/Sources/Kumone/Features/Player/DualPlayback.swift bb/Sources/Kumone/Features/Player/DualPlayback.swift
+deleted file mode 100644
+index 1db2074..0000000
+--- aa/Sources/Kumone/Features/Player/DualPlayback.swift
++++ /dev/null
+@@ -1,265 +0,0 @@
+-import SwiftUI
+-#if os(iOS)
+-import Combine
+-
+-@MainActor
+-final class DualPlayback: ObservableObject {
+-    static let shared = DualPlayback()
+-    static var explicitTarget: PlayerService?
+-    @Published private(set) var focused: PlayerService
+-    @Published private(set) var swapped: Bool
+-    @Published private(set) var enabled: Bool
+-    private var pair: Task<Void, Never>?
+-
+-    var main: PlayerService { swapped ? PlayerService.secondPlayer() : .primary }
+-    var auxiliary: PlayerService { swapped ? .primary : PlayerService.secondPlayer() }
+-
+-    private init() {
+-        let defaults = UserDefaults.standard
+-        swapped = defaults.bool(forKey: "dualPlayerSwapped")
+-        enabled = defaults.bool(forKey: "dualPlayerBar")
+-        focused = .primary
+-        if enabled { _ = PlayerService.secondPlayer() }
+-        if enabled && defaults.object(forKey: "dualPlayerFocusSecond") != nil {
+-            select(defaults.bool(forKey: "dualPlayerFocusSecond") ? PlayerService.secondPlayer() : .primary)
+-        } else {
+-            select(main)
+-        }
+-    }
+-
+-    func configure(_ value: Bool) {
+-        guard enabled != value else { return }
+-        if value {
+-            _ = auxiliary
+-        } else {
+-            pair?.cancel()
+-            main.releasePair()
+-            auxiliary.pause()
+-            auxiliary.showNowPlaying = false
+-            select(main)
+-        }
+-        enabled = value
+-    }
+-
+-    func select(_ deck: PlayerService) {
+-        guard focused !== deck else { return }
+-        deck.startsWithCurrentOfficial = focused.startsWithCurrentOfficial
+-        UserDefaults.standard.set(deck.second, forKey: "dualPlayerFocusSecond")
+-        PlayerService.selected = deck
+-        focused = deck
+-        let system = NowPlayingManager.shared
+-        system.attach(to: deck)
+-        if let track = deck.currentTrack {
+-            system.updateMetadata(for: track, duration: deck.duration)
+-            system.updateElapsed(deck.progress, rate: deck.isPlaying ? 1 : 0)
+-        }
+-        CarPlayConnector.shared.playbackTargetChanged()
+-    }
+-
+-    func play(on deck: PlayerService, action: () -> Void) {
+-        select(deck)
+-        Self.explicitTarget = deck
+-        defer { Self.explicitTarget = nil }
+-        action()
+-    }
+-
+-    func swap() {
+-        swapped.toggle()
+-        UserDefaults.standard.set(swapped, forKey: "dualPlayerSwapped")
+-    }
+-
+-    func toggleBoth() {
+-        let loaded = [main, auxiliary].filter(\.hasCurrentTrack)
+-        guard !loaded.isEmpty else { return }
+-        pair?.cancel()
+-        if loaded.allSatisfy(\.isPlaying) {
+-            loaded.forEach { $0.pause() }
+-        } else if loaded.count == 2 && loaded.allSatisfy({ !$0.isPlaying }) {
+-            loaded.forEach { $0.preparePair() }
+-            pair = Task { @MainActor in
+-                // Don't hold a working stream indefinitely if its partner is offline.
+-                for _ in 0..<500 {
+-                    if !loaded.allSatisfy(\.awaitingPair) || loaded.allSatisfy(\.pairReady) { break }
+-                    try? await Task.sleep(for: .milliseconds(20))
+-                    if Task.isCancelled { return }
+-                }
+-                loaded.forEach { $0.releasePair() }
+-            }
+-        } else {
+-            for deck in loaded where !deck.isPlaying { deck.togglePlayPause() }
+-        }
+-    }
+-}
+-
+-struct DualPlayerDock: View {
+-    var landscape = false
+-    static let rowHeight: CGFloat = 56
+-    private static let rowGap: CGFloat = 7
+-    static let firstRowCenter = rowHeight + rowGap + rowHeight / 2
+-
+-    @ObservedObject private var decks = DualPlayback.shared
+-    @State private var mix = false
+-
+-    private var togetherButton: some View {
+-        TogetherButton(first: decks.main, second: decks.auxiliary)
+-            .appContextMenu("双播放器") {
+-                Button("音量与平衡") { mix = true }
+-                Button("互换主副播放器") { decks.swap() }
+-            }
+-    }
+-
+-    var body: some View {
+-        Group {
+-            if landscape {
+-                HStack(spacing: 8) {
+-                    togetherButton
+-                    DualPlayerRow(deck: decks.main, label: "主", selected: decks.main === decks.focused)
+-                        .frame(maxWidth: .infinity)
+-                    DualPlayerRow(deck: decks.auxiliary, label: "副", selected: decks.auxiliary === decks.focused)
+-                        .frame(maxWidth: .infinity)
+-                }
+-                .padding(.trailing, Self.rowHeight + 8)
+-            } else {
+-                VStack(spacing: Self.rowGap) {
+-                    DualPlayerRow(deck: decks.main, label: "主", selected: decks.main === decks.focused)
+-                        .padding(.trailing, Self.rowHeight + 8)
+-                    HStack(spacing: 8) {
+-                        DualPlayerRow(deck: decks.auxiliary, label: "副", selected: decks.auxiliary === decks.focused)
+-                        togetherButton
+-                    }
+-                }
+-            }
+-        }
+-        .sheet(isPresented: $mix) {
+-            DeckLevels(first: decks.main, second: decks.auxiliary)
+-                .presentationDetents([.medium, .large])
+-        }
+-    }
+-}
+-
+-private struct DualPlayerRow: View {
+-    @ObservedObject var deck: PlayerService
+-    let label: String
+-    let selected: Bool
+-
+-    var body: some View {
+-        HStack(spacing: 0) {
+-            Button {
+-                DualPlayback.shared.select(deck)
+-                if deck.hasCurrentTrack { deck.showNowPlaying = true }
+-                else { ToastCenter.shared.show("已选中" + label + "播放器，点选歌曲开始播放") }
+-            } label: {
+-                HStack(spacing: 8) {
+-                    CachedAsyncImage(url: deck.currentTrack?.album.picUrl?.resizedImageURL(96), animated: false)
+-                        .frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 10))
+-                    VStack(alignment: .leading, spacing: 2) {
+-                        Text(deck.currentTrack?.name ?? label + "播放器").font(.subheadline.weight(.semibold))
+-                        HStack(spacing: 4) {
+-                            Text(label).font(.caption2.bold()).foregroundStyle(selected ? Theme.accent : Color.secondary)
+-                            Text(deck.currentTrack?.artistNames ?? "点此选择歌单").font(.caption).foregroundStyle(.secondary)
+-                        }
+-                        DeckProgress(clock: deck.clock, duration: deck.duration)
+-                    }.lineLimit(1)
+-                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+-            }.buttonStyle(.plain)
+-            Button {
+-                DualPlayback.shared.select(deck)
+-                deck.togglePlayPause()
+-            } label: {
+-                Image(systemName: deck.isPlaying ? "pause.fill" : "play.fill").frame(width: 42,height: 48)
+-            }
+-            .disabled(!deck.hasCurrentTrack)
+-            .accessibilityLabel(label + (deck.isPlaying ? "暂停" : "播放"))
+-            Button {
+-                DualPlayback.shared.select(deck)
+-                deck.next()
+-            } label: {
+-                Image(systemName: "forward.fill").frame(width: 42,height: 48)
+-            }
+-            .disabled(!deck.hasCurrentTrack)
+-            .accessibilityLabel(label + "下一首")
+-        }
+-        .buttonStyle(.plain)
+-        .padding(.leading, 9).padding(.trailing, 5).frame(height: DualPlayerDock.rowHeight)
+-        .compatGlass(in: Capsule())
+-        .overlay(Capsule().strokeBorder(Theme.accent.opacity(selected ? 0.55 : 0), lineWidth: 1.5).allowsHitTesting(false))
+-        .appContextMenu(label + "播放器") {
+-            Button("设为当前播放器") { DualPlayback.shared.select(deck) }
+-            if deck.hasCurrentTrack {
+-                Button("上一首") { DualPlayback.shared.select(deck); deck.previous() }
+-            }
+-        }
+-    }
+-}
+-
+-private struct DeckProgress: View {
+-    @ObservedObject var clock: PlaybackClock
+-    let duration: Double
+-    var body: some View {
+-        GeometryReader { geo in
+-            Capsule().fill(Color.secondary.opacity(0.2))
+-                .overlay(alignment: .leading) {
+-                    Capsule().fill(Theme.accent).frame(width: geo.size.width * (duration > 0 ? min(1,max(0,clock.progress/duration)) : 0))
+-                }
+-        }.frame(height: 2)
+-    }
+-}
+-
+-private struct TogetherButton: View {
+-    @ObservedObject var first: PlayerService
+-    @ObservedObject var second: PlayerService
+-    var body: some View {
+-        let loaded = [first,second].filter(\.hasCurrentTrack)
+-        let pause = !loaded.isEmpty && loaded.allSatisfy(\.isPlaying)
+-        Button { DualPlayback.shared.toggleBoth() } label: {
+-            Image(systemName: pause ? "pause.fill" : "play.fill")
+-                .font(.title3).foregroundStyle(.white)
+-                .frame(width: DualPlayerDock.rowHeight, height: DualPlayerDock.rowHeight).background(Theme.accent, in: Circle())
+-        }
+-        .buttonStyle(.plain)
+-        .accessibilityLabel(pause ? "全部暂停" : "全部播放")
+-        .accessibilityHint("长按调节音量或互换播放器")
+-    }
+-}
+-
+-private struct DeckLevels: View {
+-    @ObservedObject var first: PlayerService
+-    @ObservedObject var second: PlayerService
+-    @Environment(\.dismiss) private var dismiss
+-    var body: some View {
+-        NavigationStack {
+-            Form {
+-                Section("主播放器") { Slider(value: $first.volume, in: 0...1) }
+-                Section("副播放器") { Slider(value: $second.volume, in: 0...1) }
+-                Section("平衡 · 左主右副") {
+-                    Slider(value: Binding<Float>(get: {
+-                        let total = first.volume + second.volume
+-                        return total > 0 ? second.volume / total : 0.5
+-                    }, set: { fraction in
+-                        let peak = max(first.volume, second.volume)
+-                        let gain = peak / max(fraction, 1 - fraction)
+-                        first.volume = gain * (1 - fraction)
+-                        second.volume = gain * fraction
+-                    }), in: 0...1)
+-                }
+-            }
+-            .navigationTitle("双播放器音量")
+-            .navigationBarTitleDisplayMode(.inline)
+-            .toolbar { Button("完成") { dismiss() } }
+-        }
+-    }
+-}
+-#endif
+-
+-extension View {
+-    @ViewBuilder func dualPlaylistMenu(_ play: @escaping () -> Void) -> some View {
+-        #if os(iOS)
+-        appContextMenu("播放歌单", enabled: DualPlayback.shared.enabled) {
+-            Button("使用主播放器播放") { DualPlayback.shared.play(on: DualPlayback.shared.main, action: play) }
+-            Button("使用副播放器播放") { DualPlayback.shared.play(on: DualPlayback.shared.auxiliary, action: play) }
+-        }
+-        #else
+-        self
+-        #endif
+-    }
+-}
+diff --git aa/Sources/Kumone/Features/Player/PlaybackLifecycle.swift bb/Sources/Kumone/Features/Player/PlaybackLifecycle.swift
+index c6d209d..0861402 100644
+--- aa/Sources/Kumone/Features/Player/PlaybackLifecycle.swift
++++ bb/Sources/Kumone/Features/Player/PlaybackLifecycle.swift
+@@ -10,8 +10,7 @@ struct PlaybackLifecycle: ViewModifier {
+                 #if os(iOS)
+                 // 冷启动只跑这一次：设置里开了自动续播才出声（见
+                 // `PlayerService.autoResumeOnLaunchIfNeeded`）。
+-                DualPlayback.shared.main.autoResumeOnLaunchIfNeeded()
+-                if DualPlayback.shared.enabled { DualPlayback.shared.auxiliary.autoResumeOnLaunchIfNeeded() }
++                PlayerService.shared.autoResumeOnLaunchIfNeeded()
+                 #endif
+             }
+             #if os(macOS)
+@@ -21,8 +20,7 @@ struct PlaybackLifecycle: ViewModifier {
+             }
+             #else
+             .onChange(of: scenePhase) { phase in
+-                DualPlayback.shared.main.checkpointPlayback()
+-                if DualPlayback.shared.enabled { DualPlayback.shared.auxiliary.checkpointPlayback() }
++                PlayerService.shared.checkpointPlayback()
+                 Task { await SyncService.shared.setForeground(phase == .active) }
+             }
+             #endif
+diff --git aa/Sources/Kumone/Features/Shared/TrackList.swift bb/Sources/Kumone/Features/Shared/TrackList.swift
+index f1af4d9..ea43dbc 100644
+--- aa/Sources/Kumone/Features/Shared/TrackList.swift
++++ bb/Sources/Kumone/Features/Shared/TrackList.swift
+@@ -25,15 +25,10 @@ private final class ListPlaybackState: O
+     @Published private(set) var trackID: Int?
+ 
+     private init() {
+-        #if os(iOS)
+-        DualPlayback.shared.$focused.map { $0.$currentTrack }.switchToLatest()
+-            .map { $0?.id }.removeDuplicates().assign(to: &$trackID)
+-        #else
+         PlayerService.shared.$currentTrack
+             .map { $0?.id }
+             .removeDuplicates()
+             .assign(to: &$trackID)
+-        #endif
+     }
+ }
+ 
+@@ -753,12 +748,6 @@ struct TrackContextMenu: ViewModifier {
+     @ViewBuilder
+     private var contextMenuItems: some View {
+         Button("播放") { onPlay() }
+-        #if os(iOS)
+-        if DualPlayback.shared.enabled {
+-            Button("使用主播放器播放") { DualPlayback.shared.play(on: DualPlayback.shared.main, action: onPlay) }
+-            Button("使用副播放器播放") { DualPlayback.shared.play(on: DualPlayback.shared.auxiliary, action: onPlay) }
+-        }
+-        #endif
+         TrackDownloadActions(track: track)
+         Button("下一首播放") {
+             player.addToPlayNext(track)

@@ -1,8 +1,8 @@
 diff --git aa/Sources/Kumone/Core/Player/PlayerServiceIOS.swift bb/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
-index 848904a..63903af 100644
+index ea7f540..4bfc4ea 100644
 --- aa/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
 +++ bb/Sources/Kumone/Core/Player/PlayerServiceIOS.swift
-@@ -461,12 +461,6 @@ final class PlayerService: ObservableObject {
+@@ -463,12 +463,6 @@ final class PlayerService: ObservableObj
  
      func play(tracks: [Track], source: PlaySource, startAt track: Track? = nil,
                context: PlayContext? = nil, preferCurrentOfficial: Bool? = nil) {
@@ -16,10 +16,10 @@ index 848904a..63903af 100644
          let tracks = tracks.map { $0.preferringActiveOfficial(preferred) }
          beginPlaybackIntent()
 diff --git aa/Sources/Kumone/Features/Detail/GradientCollectionPage.swift bb/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
-index 69481de..f63ec34 100644
+index 0b47f98..c2ffae8 100644
 --- aa/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
 +++ bb/Sources/Kumone/Features/Detail/GradientCollectionPage.swift
-@@ -514,7 +514,6 @@ struct GradientCollectionPage<Tools: View, Rows: View>: View {
+@@ -519,7 +519,6 @@ struct GradientCollectionPage<Tools: Vie
          }
          .labelStyle(.iconOnly)
          .disabled(!canPlay)
@@ -27,7 +27,7 @@ index 69481de..f63ec34 100644
          Button { favorite?() } label: {
              Label(isFavorite ? "取消收藏" : "收藏", systemImage: isFavorite ? "heart.fill" : "heart")
          }
-@@ -650,7 +649,6 @@ struct GradientCollectionPage<Tools: View, Rows: View>: View {
+@@ -655,7 +654,6 @@ struct GradientCollectionPage<Tools: Vie
              .disabled(!canPlay)
              .opacity(canPlay ? 1 : 0.5)
              .accessibilityLabel("播放全部")
@@ -51,10 +51,10 @@ index 3efd140..14353ef 100644
                                  for e in playlist.entries { e.hydratePlaybackMetadata() }
                                  player.playShuffled(tracks: tracks, source: .playlist(0), context: .playlist(id: 0, name: playlist.name))
 diff --git aa/Sources/Kumone/Features/Detail/PlaylistDetailView.swift bb/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
-index 3e22bd3..65532c2 100644
+index 03c7d2f..0f636b2 100644
 --- aa/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
 +++ bb/Sources/Kumone/Features/Detail/PlaylistDetailView.swift
-@@ -1000,7 +1000,6 @@ struct PlaylistDetailView: View {
+@@ -1003,7 +1003,6 @@ struct PlaylistDetailView: View {
                  }
                  .buttonStyle(.pressable)
                  .disabled(playable.isEmpty)
@@ -62,7 +62,7 @@ index 3e22bd3..65532c2 100644
  
                  if isPlaylistActionVisible("shuffle") {
                      shuffleButton(detail)
-@@ -1140,7 +1139,6 @@ struct PlaylistDetailView: View {
+@@ -1143,7 +1142,6 @@ struct PlaylistDetailView: View {
              }
              .buttonStyle(.pressable)
              .disabled(playable.isEmpty)
@@ -71,10 +71,10 @@ index 3e22bd3..65532c2 100644
              #if os(iOS)
              if isPlaylistActionVisible("shuffle") {
 diff --git aa/Sources/Kumone/Features/IOSMainWindow.swift bb/Sources/Kumone/Features/IOSMainWindow.swift
-index ff8648d..59b6436 100644
+index 98805cc..55b7e82 100644
 --- aa/Sources/Kumone/Features/IOSMainWindow.swift
 +++ bb/Sources/Kumone/Features/IOSMainWindow.swift
-@@ -1,17 +1,12 @@
+@@ -1,11 +1,13 @@
  import Combine
  import SwiftUI
 +#if canImport(UIKit)
@@ -84,26 +84,23 @@ index ff8648d..59b6436 100644
  #if os(iOS)
  public struct IOSMainWindow: View {
 -    @ObservedObject private var decks = DualPlayback.shared
--    public init() {}
+     public init() {}
 -    public var body: some View { IOSPlaybackWindow(player: decks.focused) }
--}
--
--private struct IOSPlaybackWindow: View {
--    @ObservedObject var player: PlayerService
--    init(player: PlayerService) { self.player = player }
++    public var body: some View { IOSPlaybackWindow(player: PlayerService.shared) }
+ }
+ 
+ private var isIOS16System: Bool {
+@@ -23,7 +25,6 @@ private struct IOSPlaybackWindow: View {
+             _interfaceSize = State(initialValue: UIScreen.main.bounds.size)
+         }
+     }
 -    @AppStorage("dualPlayerBar") private var dualBar = false
-+    @ObservedObject private var player = PlayerService.shared
      @ObservedObject private var account = AccountStore.shared
      @ObservedObject private var qqAuth = QQMusicAuth.shared
      @ObservedObject private var settings = SettingsManager.shared
-@@ -74,13 +69,10 @@ private struct IOSPlaybackWindow: View {
-     @State private var libraryPath: [Destination] = []
-     @State private var iPadPath: [Destination] = []
+@@ -90,11 +91,6 @@ private struct IOSPlaybackWindow: View {
  
--    var body: some View {
-+    public init() {}
-+
-+    public var body: some View {
+     var body: some View {
          gatedBody
 -            .onChange(of: dualBar) { DualPlayback.shared.configure($0) }
 -            .onChange(of: ObjectIdentifier(player)) { _ in
@@ -113,7 +110,7 @@ index ff8648d..59b6436 100644
              .background(TouchFeedbackHost())
              .modifier(FavoriteDestinationPresenter(enabled: !player.showNowPlaying))
              .tint(Theme.accent)
-@@ -312,7 +304,7 @@ private struct IOSPlaybackWindow: View {
+@@ -351,7 +347,7 @@ private struct IOSPlaybackWindow: View {
      }
  
      private var usesIPadSidebar: Bool {
@@ -122,7 +119,7 @@ index ff8648d..59b6436 100644
      }
  
      @ViewBuilder
-@@ -374,7 +366,7 @@ private struct IOSPlaybackWindow: View {
+@@ -413,7 +409,7 @@ private struct IOSPlaybackWindow: View {
          // Kumone 原版的原生底栏 + 底部 accessory 播放控制器；旧的自定义
          // 底栏、头像折叠、歌词胶囊和自绘迷你播放条都不再构建。
          Group {
@@ -131,7 +128,7 @@ index ff8648d..59b6436 100644
                  if customGlass {
                      customSafariInterface
                  } else {
-@@ -562,126 +554,370 @@ private struct IOSPlaybackWindow: View {
+@@ -606,140 +602,375 @@ private struct IOSPlaybackWindow: View {
          }
      }
  
@@ -161,11 +158,32 @@ index ff8648d..59b6436 100644
 -                ? Theme.Layout.FloatingChrome.miniPlayerHeight
 -                : barHeight + (!horizontal && hasTrack && showsBottomBar
 -                    ? Theme.Layout.FloatingChrome.miniPlayerHeight + Theme.Layout.FloatingChrome.barSpacing : 0)
--            let clearance = isReadingConversation
--                ? 0 : dualBar ? CGFloat(isLandscape && size.width >= 600 ? 82 : 132)
--                : (verticalTabBar || hasTrack || showsBottomBar
--                    ? chromeHeight + (isLandscape || verticalTabBar ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
--                    : Theme.Layout.scrollBreathingMargin)
+-            let landscapeBreathing: CGFloat = 8
+-            let clearance: CGFloat = {
+-                if isReadingConversation { return 0 }
+-                if dualBar { return isLandscape && size.width >= 600 ? 64 : 132 }
+-                guard verticalTabBar || hasTrack || showsBottomBar else {
+-                    return Theme.Layout.scrollBreathingMargin
+-                }
+-                if isLandscape {
+-                    return chromeHeight + landscapeBreathing
+-                }
+-                return chromeHeight + (verticalTabBar ? 0 : bottomOffset) + Theme.Layout.FloatingChrome.extraPadding
+-            }()
+-
+-            ZStack {
+-                // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
+-                // （见 `renderedTabs` 的注释），露出的也是页面同色而不是窗口白。
+-                Color.clear
+-                    .background(pageBackground(activeTab))
+-                if settings.showHome {
+-                    page(.home, width: size.width) { tabStack(.home) { HomeView() } }
+-                }
+-                if settings.showExplore {
+-                    page(.explore, width: size.width) { tabStack(.explore) { ExploreView() } }
+-                }
+-                if settings.showFM {
+-                    page(.fm, width: size.width) { tabStack(.fm) { FMView() } }
 +    /// 拆开 customTabContent 的布局参数，避免页面、底栏和折叠导航
 +    /// 全部挤在一个 ViewBuilder 表达式里触发类型推断超时。
 +    private struct CustomTabMetrics {
@@ -199,20 +217,6 @@ index ff8648d..59b6436 100644
 +            )
 +        }
 +    }
- 
--            ZStack {
--                // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
--                // （见 `renderedTabs` 的注释），露出的也是页面同色而不是窗口白。
--                Color.clear
--                    .background(pageBackground(activeTab))
--                if settings.showHome {
--                    page(.home, width: size.width) { tabStack(.home) { HomeView() } }
--                }
--                if settings.showExplore {
--                    page(.explore, width: size.width) { tabStack(.explore) { ExploreView() } }
--                }
--                if settings.showFM {
--                    page(.fm, width: size.width) { tabStack(.fm) { FMView() } }
 +    private static func customTabChromeHeight(horizontal: Bool,
 +                                              hasTrack: Bool,
 +                                              showsBottomBar: Bool,
@@ -335,7 +339,7 @@ index ff8648d..59b6436 100644
 +        return Group {
 +            customTabRoot(metrics)
 +        }
-+        .animation(player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
++        .animation(!isIOS16System && player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
 +    }
 +
 +    private func customTabRoot(_ metrics: CustomTabMetrics) -> some View {
@@ -395,7 +399,6 @@ index ff8648d..59b6436 100644
 -                            }
 -                        }
 -                        .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
--                    }
 +    private func customTabPages(width: CGFloat) -> some View {
 +        ZStack {
 +            // 最底层永远是当前板块的底色：即使某一帧所有页面都被 opacity 置 0
@@ -424,19 +427,20 @@ index ff8648d..59b6436 100644
 +                ZStack(alignment: .bottomTrailing) {
 +                    customTabChromeRows(metrics)
 +                    foldedNavOverlay(metrics)
-                 }
--                // 横屏时播放控制器就在底栏左边一格，让它和歌词/板块胶囊进同一个
--                // 玻璃容器 —— 按住放大时它们会像原生底栏那样连出一道颈。
--                .modifier(PlayerGlassMerger(enabled: horizontal))
--                .padding(.horizontal, sideInset)
--                // 横屏从屏幕底量 20pt，和竖屏的 34pt 安全区减去 14pt 一致。
--                .padding(.bottom, isLandscape ? landscapeBottomInset : bottomOffset)
++                }
 +                // 歌词栏出现/消失时小房子随播放栏上下移动，
 +                // 与歌词条进出一起平滑过渡，不要跳变。
 +                .animation(AppAnimation.standard, value: metrics.lyricSlot)
 +            }
 +        }
 +        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
++        .modifier(IOS26DockColorSync(colorScheme: resolvedColorScheme))
++        .animation(
++            isIOS16System
++                ? (ios16ColdStartSettled && metrics.pageWidth > 0 && player.activeQishuiScene == nil ? AppAnimation.standard : nil)
++                : nil,
++            value: player.miniPlayerTrack != nil
++        )
 +        .background {
 +            GeometryReader { geo in
 +                Color.clear.preference(key: InterfaceSizeKey.self, value: geo.size)
@@ -549,8 +553,27 @@ index ff8648d..59b6436 100644
 +                            key: MiniPlayerFramePreference.self,
 +                            value: proxy.frame(in: .global)
 +                        )
-+                    }
+                     }
                  }
+-                // 横屏时播放控制器就在底栏左边一格，让它和歌词/板块胶囊进同一个
+-                // 玻璃容器 —— 按住放大时它们会像原生底栏那样连出一道颈。
+-                .modifier(PlayerGlassMerger(enabled: horizontal))
+-                .padding(.horizontal, sideInset)
+-                // 横屏从屏幕底量 20pt，和竖屏的 34pt 安全区减去 14pt 一致。
+-                .padding(.bottom, isLandscape ? landscapeBottomInset : bottomOffset)
+-                }
+-                }
+-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+-                .modifier(IOS26DockColorSync(colorScheme: resolvedColorScheme))
+-                .animation(
+-                    isIOS16System
+-                        ? (ios16ColdStartSettled && size.width > 0 && player.activeQishuiScene == nil ? AppAnimation.standard : nil)
+-                        : nil,
+-                    value: player.miniPlayerTrack != nil
+-                )
+-                // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
+-                .ignoresSafeArea(.keyboard, edges: .bottom)
+-                .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [])
 +                .transition(.move(edge: .bottom).combined(with: .opacity))
 +        }
 +    }
@@ -570,11 +593,7 @@ index ff8648d..59b6436 100644
 +                              // 横屏：两片玻璃要和迷你播放条待在同一个
 +                              // 容器里才会互相吸；容器由外层统一提供。
 +                              wrapsGlassContainer: !horizontal)
-                 }
--                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
--                // 键盘可覆盖两条底栏，但不改变它们的位置或横竖布局。
--                .ignoresSafeArea(.keyboard, edges: .bottom)
--                .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [])
++                }
              }
 -            // 整屏底色：横屏左右两条安全区（刘海/圆角那两块）露的是窗口色，
 -            // 铺一层当前 tab 的底色并 ignore 安全区，才能和页面里一致。
@@ -582,7 +601,7 @@ index ff8648d..59b6436 100644
 +            .frame(width: equalWidth ? playerWidth : nil, height: barHeight)
 +            .animation(player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
          }
--        .animation(player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
+-        .animation(!isIOS16System && player.activeQishuiScene == nil ? AppAnimation.standard : nil, value: player.miniPlayerTrack != nil)
      }
  
 +    // imusic 1.4.1：竖屏导航折叠后，歌词条在播放栏下面单独占一排，整行宽。
@@ -599,13 +618,12 @@ index ff8648d..59b6436 100644
 +            .nativeGlassCapsule()
 +            .glassMorphID("lyric", in: barGlass)
 +            .onTapGesture {}
-+            .transition(.move(edge: .bottom).combined(with: .opacity))
-+    }
++            .transition(.move(edge: .bottom).combined(with: .opacity))    }
 +
      /// The bottom row, laid out the way Android's `.bar-row` does it. The two
      /// slots have complementary widths that add up to the row, so they animate
      /// against each other: one grows exactly as much as the other shrinks.
-@@ -1171,7 +1407,7 @@ enum IOSTab: String, Hashable {
+@@ -1373,7 +1604,7 @@ enum IOSTab: String, Hashable {
      case home, explore, fm, search, library
  }
  
@@ -614,7 +632,7 @@ index ff8648d..59b6436 100644
      private var tabItems: [GlassTabBar.Item] {
          let bold = bottomBarIconWeight == "bold"
          return [
-@@ -1254,6 +1490,363 @@ private struct BottomBarSlot<Content: View>: View {
+@@ -1616,6 +1847,363 @@ private struct BottomBarSlot<Content: Vi
      }
  }
  
@@ -978,7 +996,7 @@ index ff8648d..59b6436 100644
  private enum NowPlayingTransitionID {
      static let surface = "now-playing-surface"
  }
-@@ -1289,7 +1882,6 @@ private struct VerticalBottomDock: View {
+@@ -1651,7 +2239,6 @@ private struct VerticalBottomDock: View
      /// reader makes the system scale the reader's whole-screen host (the home
      /// page) while the player is presented.
      let size: CGSize
@@ -986,7 +1004,7 @@ index ff8648d..59b6436 100644
      @EnvironmentObject private var player: PlayerService
      @Environment(\.accessibilityReduceMotion) private var reduceMotion
      @State private var expanded = false
-@@ -1301,9 +1893,7 @@ private struct VerticalBottomDock: View {
+@@ -1663,9 +2250,7 @@ private struct VerticalBottomDock: View
              let inset: CGFloat = size.width < 360 ? 10 : 18
              let isLandscape = size.width > size.height && size.width >= 600
              let playerWidth = max(0, size.width - inset * 2 - diameter - 8)
@@ -997,7 +1015,7 @@ index ff8648d..59b6436 100644
              ZStack(alignment: .bottomTrailing) {
                  if accounts {
                      Color.clear.contentShape(Rectangle())
-@@ -1314,30 +1904,24 @@ private struct VerticalBottomDock: View {
+@@ -1676,30 +2261,24 @@ private struct VerticalBottomDock: View
                          .accessibilityHidden(true)
                  }
  
@@ -1042,9 +1060,9 @@ index ff8648d..59b6436 100644
 +                .padding(.horizontal, inset)
 +                .padding(.bottom, bottomPadding)
  
-                 if expanded {
-                     VerticalGlassRail(items: items, selection: $selection, onReselect: onReselect,
-@@ -1876,13 +2460,10 @@ struct IOSMiniPlayerBar: View {
+                 // 常驻预热 UITabBarController 及其原生 Liquid Glass 背景，避免展开瞬间图标先出、背景晚一拍。
+                 VerticalGlassRail(items: items, selection: $selection, onReselect: onReselect,
+@@ -2268,13 +2847,10 @@ struct IOSMiniPlayerBar: View {
          }
      }
  
@@ -1061,59 +1079,62 @@ index ff8648d..59b6436 100644
              summarySlot
                  .accessibilityIdentifier("mini-player-now-playing")
  
-@@ -1891,9 +2472,9 @@ struct IOSMiniPlayerBar: View {
+@@ -2283,10 +2859,9 @@ struct IOSMiniPlayerBar: View {
                  // 漫游里"上一首"没有意义：这一格换成删除，把当前这首从漫游里剔掉。
                  Button(action: player.isFMMode ? player.fmTrash : player.previous) {
                      Image(systemName: player.isFMMode ? "trash" : "backward.fill")
 -                        .font(.system(size: transportWidth < 40 ? 16 : 19, weight: .heavy))
--                        .foregroundStyle(.primary)
+-                        .foregroundStyle(primaryForeground)
 -                        .frame(width: transportWidth, height: 44)
+-                        .contentShape(Rectangle())
 +                        .font(.system(size: 16, weight: .semibold))
-+                        .foregroundStyle(.secondary)
-+                        .frame(width: 34, height: 44)
-                         .contentShape(Rectangle())
++                        .foregroundStyle(secondaryForeground)
++                        .frame(width: 34, height: 44)                        .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1902,9 +2483,9 @@ struct IOSMiniPlayerBar: View {
+                 .accessibilityLabel(player.isFMMode ? "不喜欢，换一首" : "上一首")
+@@ -2294,10 +2869,9 @@ struct IOSMiniPlayerBar: View {
  
              Button(action: player.togglePlayPause) {
                  Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
 -                    .font(.system(size: transportWidth < 40 ? 16 : 19, weight: .heavy))
--                    .foregroundStyle(.primary)
+-                    .foregroundStyle(primaryForeground)
 -                    .frame(width: transportWidth, height: 44)
+-                    .contentShape(Rectangle())
 +                    .font(.system(size: 16, weight: .semibold))
-+                    .foregroundStyle(.secondary)
-+                    .frame(width: 34, height: 44)
-                     .contentShape(Rectangle())
++                    .foregroundStyle(secondaryForeground)
++                    .frame(width: 34, height: 44)                    .contentShape(Rectangle())
              }
              .buttonStyle(.pressable)
-@@ -1913,9 +2494,9 @@ struct IOSMiniPlayerBar: View {
+             .accessibilityLabel(player.isPlaying ? "暂停" : "播放")
+@@ -2305,10 +2879,9 @@ struct IOSMiniPlayerBar: View {
              if !presentation.isInline {
                  Button(action: player.next) {
                      Image(systemName: "forward.fill")
 -                        .font(.system(size: transportWidth < 40 ? 16 : 19, weight: .heavy))
--                        .foregroundStyle(.primary)
+-                        .foregroundStyle(primaryForeground)
 -                        .frame(width: transportWidth, height: 44)
+-                        .contentShape(Rectangle())
 +                        .font(.system(size: 16, weight: .semibold))
-+                        .foregroundStyle(.secondary)
-+                        .frame(width: 34, height: 44)
-                         .contentShape(Rectangle())
++                        .foregroundStyle(secondaryForeground)
++                        .frame(width: 34, height: 44)                        .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1925,9 +2506,9 @@ struct IOSMiniPlayerBar: View {
+                 .accessibilityLabel("下一首")
+@@ -2317,18 +2890,17 @@ struct IOSMiniPlayerBar: View {
                      showPlaybackQueue = true
                  } label: {
                      Image(systemName: "list.bullet")
 -                        .font(.system(size: 18, weight: .heavy))
--                        .foregroundStyle(.primary)
+-                        .foregroundStyle(primaryForeground)
 -                        .frame(width: transportWidth, height: 44)
+-                        .contentShape(Rectangle())
 +                        .font(.system(size: 15, weight: .semibold))
-+                        .foregroundStyle(.secondary)
-+                        .frame(width: 34, height: 44)
-                         .contentShape(Rectangle())
++                        .foregroundStyle(secondaryForeground)
++                        .frame(width: 34, height: 44)                        .contentShape(Rectangle())
                  }
                  .buttonStyle(.pressable)
-@@ -1935,8 +2516,8 @@ struct IOSMiniPlayerBar: View {
+                 .accessibilityLabel("播放列表")
                  .accessibilityIdentifier("mini-player-queue")
              }
          }
@@ -1136,7 +1157,7 @@ index 7850ac1..721a307 100644
  
                      #if os(iOS)
                      if isPlaylistActionVisible("shuffle") {
-diff --git aa/Sources/Kumone/Features/Player/DualPlayback.swift ba/Sources/Kumone/Features/Player/DualPlayback.swift
+diff --git aa/Sources/Kumone/Features/Player/DualPlayback.swift bb/Sources/Kumone/Features/Player/DualPlayback.swift
 deleted file mode 100644
 index 1db2074..0000000
 --- aa/Sources/Kumone/Features/Player/DualPlayback.swift
@@ -1432,10 +1453,10 @@ index c6d209d..0861402 100644
              }
              #endif
 diff --git aa/Sources/Kumone/Features/Shared/TrackList.swift bb/Sources/Kumone/Features/Shared/TrackList.swift
-index f861131..a239c5b 100644
+index f1af4d9..ea43dbc 100644
 --- aa/Sources/Kumone/Features/Shared/TrackList.swift
 +++ bb/Sources/Kumone/Features/Shared/TrackList.swift
-@@ -25,15 +25,10 @@ private final class ListPlaybackState: ObservableObject {
+@@ -25,15 +25,10 @@ private final class ListPlaybackState: O
      @Published private(set) var trackID: Int?
  
      private init() {
@@ -1451,7 +1472,7 @@ index f861131..a239c5b 100644
      }
  }
  
-@@ -749,12 +744,6 @@ struct TrackContextMenu: ViewModifier {
+@@ -753,12 +748,6 @@ struct TrackContextMenu: ViewModifier {
      @ViewBuilder
      private var contextMenuItems: some View {
          Button("播放") { onPlay() }
