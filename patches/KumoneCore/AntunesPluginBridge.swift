@@ -53,18 +53,12 @@ public enum AntunesPluginBridge {
 
 // MARK: - 补 Antunes 里缺的构造器
 //
-// AlbumDetailView / QQAlbumDetailView 只有合成的 memberwise init，
+// QQAlbumDetailView 只有合成的 memberwise init（AlbumDetailView 上游 4.9 已自带 init(albumID:)，再补会重复声明），
 // 而它们的 private 存储属性让这个合成 init 也是 private 的，
 // 于是 Navigation / Collections / QQDiscovery / Search 里的跨文件调用
-// 在插件构建里编不过。这里补两个 internal init，
+// 在插件构建里编不过。这里补一个 internal init，
 // 其余属性都有默认值或 wrapper 默认值，不用逐个赋值。
 // 注意：init 写在 extension 里，不改上游文件，CI 拷桥接文件时自动带上。
-
-extension AlbumDetailView {
-    init(albumID: Int) {
-        self.albumID = albumID
-    }
-}
 
 extension QQAlbumDetailView {
     init(album: QQMusicAuth.AlbumSummary) {
