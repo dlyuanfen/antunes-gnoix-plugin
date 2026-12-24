@@ -627,8 +627,7 @@ index 98805cc..55b7e82 100644
      case home, explore, fm, search, library
  }
  
--extension IOSPlaybackWindow {
-+extension IOSMainWindow {
+ extension IOSPlaybackWindow {
      private var tabItems: [GlassTabBar.Item] {
          let bold = bottomBarIconWeight == "bold"
          return [
