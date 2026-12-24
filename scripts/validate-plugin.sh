@@ -18,7 +18,7 @@ need = {"id": "antunes", "name": "imusic", "apiVersion": 1,
         "binaryPath": "AntunesPlugin.framework/AntunesPlugin"}
 for k, v in need.items():
     assert m.get(k) == v, f"manifest {k}: expected {v!r}, got {m.get(k)!r}"
-assert m.get("version") == "1.14.0", f"manifest version: expected 1.14.0, got {m.get('version')!r}"
+assert m.get("version") == "1.14.1", f"manifest version: expected 1.14.1, got {m.get('version')!r}"
 assert m.get("updateURL") == "https://raw.githubusercontent.com/dlyuanfen/imusic/main/update.json", \
     f"manifest updateURL mismatch: {m.get('updateURL')!r}"
 print("manifest.json OK:", m["id"], m["version"])
@@ -33,6 +33,8 @@ if command -v plutil >/dev/null 2>&1; then
   done
   [ "$(plutil -extract GnoixPluginAPIVersion raw "$PLIST")" = "1" ] || { echo "apiVersion mismatch" >&2; exit 1; }
   [ "$(plutil -extract GnoixPluginID raw "$PLIST")" = "antunes" ] || { echo "plugin id mismatch" >&2; exit 1; }
+  # 内部版本号必须与 manifest 一致，否则应用内更新会反复弹（1.14.0 教训）
+  [ "$(plutil -extract CFBundleShortVersionString raw "$PLIST")" = "1.14.1" ] || { echo "Info.plist version mismatch: $(plutil -extract CFBundleShortVersionString raw "$PLIST")" >&2; exit 1; }
   echo "Info.plist OK"
 else
   echo "plutil not found (not macOS) — skipped Info.plist check"
