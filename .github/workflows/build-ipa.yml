@@ -31,7 +31,7 @@ permissions:
 
 env:
   ANTUNES_REF: "322426f16b864570ecf1008da14d7fee873a0ff4"
-  IPA_VERSION: "1.14.0"
+  IPA_VERSION: "1.14.1"
 
 jobs:
   build:
