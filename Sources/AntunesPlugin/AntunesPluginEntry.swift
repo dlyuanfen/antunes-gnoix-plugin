@@ -21,3 +21,4 @@ public final class AntunesPluginEntry: NSObject, GnoixPluginEntryPoint {
 }
 
 // retrigger 2026-12-24
+// retrigger plugin build 2026-12-24 17:42
