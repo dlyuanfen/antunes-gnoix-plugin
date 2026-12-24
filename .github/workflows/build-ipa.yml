@@ -1,0 +1,254 @@
+name: Build Antunes IPA (iOS)
+
+# imusic 1.14.0 IPA：上游 Antunes 4.7 + 插件版 1.4.0 同一套改动
+# （QishuiFix / BeatNetFix / BottomSwap-IPA变体 / About 四个补丁）。
+# 1.4.0 抛弃旧补丁链与自研交叉淡化，直接用上游 3.8 自动混音，
+# 只保留 imusic 底栏与汽水简单宫格。
+#
+# 与旧 1.1.0（上游 3.1 + 9 补丁）的区别：
+#   * ANTUNES_REF 3.1 -> 3.6，IPA_VERSION 1.1.0 -> 1.2.3（与插件对齐）；
+#   * 补丁链换成 3 个：QishuiFix -> BottomSwap -> About；
+#     不再拷 AntunesTopNav.swift，改拷 AlbumDetailViewInitFix.swift；
+#   * 底部没有宿主底栏，bottomOffset 恢复上游 -14 整体贴到最下面；
+#   * 打包步骤新增汽水资源断言（验证 JS + 模式图标必须在 .app 里）。
+#
+# 注意：本仓库只有这个工作流文件 + Sources/ + patches/ + 图标；
+# 成品不在本机编，在 GitHub Actions 的 macOS runner 上编。
+# 用法：打开仓库 Actions 页，点 Build Antunes IPA (iOS) -> Run workflow。
+# 跑完后在 Artifacts 里下载 imusic.ipa，重签后安装。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "ipa/patches/**"
+      - "ipa/Sources/**"
+      - "ipa/AppIcon.appiconset/**"
+      - ".github/workflows/build-ipa.yml"
+
+permissions:
+  contents: read
+
+env:
+  ANTUNES_REF: "322426f16b864570ecf1008da14d7fee873a0ff4"
+  IPA_VERSION: "1.14.0"
+
+jobs:
+  build:
+    name: Build unsigned IPA
+
+    runs-on: macos-26
+
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out this repo (patches + top-nav definitions)
+        uses: actions/checkout@v4
+        with:
+          path: imusic
+
+      - name: Check out Antunes
+        uses: actions/checkout@v4
+        with:
+          repository: Anyu1014/Antunes
+          ref: ${{ env.ANTUNES_REF }}
+          path: Antunes
+
+      - name: Replace app icon with imusic icon (A, blue-violet)
+        run: |
+          set -euo pipefail
+          ICONSET="Antunes/ios/KumoneIOS/Assets.xcassets/AppIcon.appiconset"
+          VENDORED="imusic/ipa/AppIcon.appiconset"
+          # The generated icon had pre-rounded corners (white); the vendored
+          # AppIcon.png is the same artwork rebuilt full-bleed (corners
+          # gradient-filled) because iOS applies its own squircle mask and
+          # requires an opaque square. Only one size is needed: the upstream
+          # Contents.json lists a single universal 1024x1024 image and
+          # actool derives every smaller size from it at build time.
+          test -f "$VENDORED/AppIcon.png" || { echo "vendored AppIcon.png missing"; exit 1; }
+          test -f "$VENDORED/Contents.json" || { echo "vendored Contents.json missing"; exit 1; }
+          python3 - "$VENDORED/AppIcon.png" <<'PY'
+          import struct, sys
+          p = sys.argv[1]
+          d = open(p, 'rb').read()
+          assert d[:8] == b'\x89PNG\r\n\x1a\n', 'not a PNG'
+          w, h, bitdepth, ctype = struct.unpack('>IIBB', d[16:26])
+          assert (w, h) == (1024, 1024), f'AppIcon.png is {w}x{h}, want 1024x1024'
+          assert bitdepth == 8 and ctype == 2, f'want 8-bit RGB opaque, got bitdepth={bitdepth} colortype={ctype}'
+          print(f'vendored AppIcon.png OK: {w}x{h} RGB opaque')
+          PY
+          rm -f "$ICONSET/AppIcon.png" "$ICONSET/Contents.json"
+          cp "$VENDORED/AppIcon.png" "$VENDORED/Contents.json" "$ICONSET/"
+          test "$(shasum -a 256 "$ICONSET/AppIcon.png" | cut -d' ' -f1)" = "$(shasum -a 256 "$VENDORED/AppIcon.png" | cut -d' ' -f1)" || { echo "icon copy mismatch"; exit 1; }
+          echo "imusic icon installed into $ICONSET"
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Copy initializer fix + apply 1.14.0 patches
+        run: |
+          cp imusic/ipa/Sources/Kumone/AlbumDetailViewInitFix.swift \
+             Antunes/Sources/Kumone/AlbumDetailViewInitFix.swift
+          # 补丁顺序与插件版 1.2.3 一致，减去插件专属的 KumonePaths
+          # （宿主注入数据目录，独立 App 有自己的沙盒，用不上；不打时
+          # 各 store 保持原行为 Library/Application Support/Kumone）
+          # 和桥接文件 AntunesPluginBridge.swift（插件 target 才需要；
+          # 它含与上面 AlbumDetailViewInitFix.swift 相同的两个 extension，
+          # 一起拷会 invalid redeclaration）。
+          # BottomSwap 是 IPA 变体：bottomOffset 恢复上游 -14，
+          # 歌词条+播放栏+小房子整体下移到屏幕最下面贴安全区。
+          cd Antunes && git apply ../imusic/ipa/patches/QishuiFix.patch && git apply ../imusic/ipa/patches/BeatNetFix.patch && git apply ../imusic/ipa/patches/BottomSwap.patch && git apply ../imusic/ipa/patches/About.patch && git diff --stat
+
+      - name: Configure iOS build (default, CarPlay off)
+        working-directory: Antunes
+        run: bash Scripts/configure-ios.sh
+
+      - name: Build unsigned (Release, iphoneos, arm64)
+        working-directory: Antunes
+        run: |
+          xcodebuild \
+            -workspace ios/Antunes.xcworkspace \
+            -scheme Antunes \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            MARKETING_VERSION=${{ env.IPA_VERSION }} \
+            CURRENT_PROJECT_VERSION=1 \
+            INFOPLIST_KEY_CFBundleDisplayName=imusic \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY= \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Package IPA
+        working-directory: Antunes
+        run: |
+          set -euo pipefail
+
+          APP=$(find build/DerivedData -name 'Antunes.app' -type d | head -n 1)
+
+          test -n "$APP" || { echo "Antunes.app not found"; exit 1; }
+
+          echo "App: $APP"
+
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Info.plist")
+          DISPLAY_NAME=$(/usr/libexec/PlistBuddy -c 'Print CFBundleDisplayName' "$APP/Info.plist")
+
+          echo "Bundle ID: $BUNDLE_ID"
+          echo "Version: $VERSION"
+          echo "Display name: $DISPLAY_NAME"
+
+          test "$BUNDLE_ID" = "com.antunes.app" || { echo "Unexpected bundle id: $BUNDLE_ID"; exit 1; }
+          test "$VERSION" = "${{ env.IPA_VERSION }}" || { echo "Unexpected version: $VERSION"; exit 1; }
+          test "$DISPLAY_NAME" = "imusic" || { echo "Unexpected display name: $DISPLAY_NAME"; exit 1; }
+
+          lipo -info "$APP/Antunes" | grep -q arm64 || { echo "Binary is not arm64"; lipo -info "$APP/Antunes"; exit 1; }
+
+          # imusic icon check: actool compiles AppIcon*.png files into the
+          # .app. The built 120px icon (60pt @2x — the largest loose icon
+          # this single-universal iconset emits on this toolchain; the
+          # @3x file is not emitted, see run #3) must be the new imusic
+          # icon (dark blue corner), not the upstream light-gray one.
+          # NOTE: actool crushes PNGs (CgBI: raw-deflate IDAT, BGRA order),
+          # which a stdlib zlib decoder cannot read (run #4 died at
+          # zlib.decompress with "incorrect header check"). Normalize the
+          # built icon with sips first, then decode the standard PNG.
+          # Pixel read uses stdlib-only PNG decoding (no Pillow on the runner).
+          BUILT_ICON=$(find "$APP" -maxdepth 1 -name 'AppIcon60x60@2x.png' | head -n 1)
+          test -n "$BUILT_ICON" || { echo "built AppIcon60x60@2x.png not found; icon files in .app:"; ls "$APP" | grep -i icon || echo "(none)"; exit 1; }
+          sips -s format png "$BUILT_ICON" --out /tmp/built_icon_120.png
+          python3 - /tmp/built_icon_120.png <<'PY'
+          import struct, sys, zlib
+          p = sys.argv[1]
+          d = open(p, 'rb').read()
+          assert d[:8] == b'\x89PNG\r\n\x1a\n', 'built icon is not a PNG'
+          pos, idat = 8, b''
+          w = h = bitdepth = ctype = interlace = 0
+          while pos < len(d):
+              ln = struct.unpack('>I', d[pos:pos+4])[0]
+              typ = d[pos+4:pos+8]
+              if typ == b'IHDR':
+                  w, h, bitdepth, ctype, _, _, interlace = struct.unpack('>IIBBBBB', d[pos+8:pos+21])
+              elif typ == b'IDAT':
+                  idat += d[pos+8:pos+8+ln]
+              elif typ == b'IEND':
+                  break
+              pos += 12 + ln
+          assert (w, h) == (120, 120), f'built icon is {w}x{h}, want 120x120'
+          assert bitdepth == 8 and interlace == 0 and ctype in (2, 6), f'unexpected PNG: bitdepth={bitdepth} interlace={interlace} colortype={ctype}'
+          ch = 3 if ctype == 2 else 4
+          raw = zlib.decompress(idat)
+          stride = w * ch
+          prev = bytearray(stride)
+          px = None
+          for y in range(h):
+              f = raw[y * (stride + 1)]
+              row = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+              if f == 1:
+                  for i in range(ch, stride): row[i] = (row[i] + row[i - ch]) & 255
+              elif f == 2:
+                  for i in range(stride): row[i] = (row[i] + prev[i]) & 255
+              elif f == 3:
+                  for i in range(stride):
+                      a = row[i - ch] if i >= ch else 0
+                      row[i] = (row[i] + ((a + prev[i]) >> 1)) & 255
+              elif f == 4:
+                  for i in range(stride):
+                      a = row[i - ch] if i >= ch else 0
+                      b = prev[i]
+                      c = prev[i - ch] if i >= ch else 0
+                      pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                      pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
+                      row[i] = (row[i] + pr) & 255
+              if y == 5:
+                  px = tuple(row[5 * ch:5 * ch + 3])
+              prev = row
+          print('built icon corner pixel (5,5):', px)
+          assert px is not None and px[0] < 100, f'icon corner is not imusic dark blue: {px} (upstream icon is light gray, R~223)'
+          print('imusic icon confirmed in built app')
+          PY
+
+          # Qishui resource check: verification JS + mode icons must be
+          # inside the built .app (Kmusic IPA once shipped without the JS
+          # and Qishui login silently failed). QishuiFix.patch looks them
+          # up via Bundle(for:)/Bundle.main subdirectories and the SwiftPM
+          # Kumone_KumoneCore.bundle; assert at least one real location.
+          echo "Qishui resources in .app:"
+          find "$APP" \( -name 'react.production.min.js' -o -name 'react-dom.production.min.js' -o -name 'scene_mode_*.png' \) | head -60
+          JS_COUNT=$(find "$APP" -name 'react*.production.min.js' | wc -l | tr -d ' ')
+          ICON_COUNT=$(find "$APP" -name 'scene_mode_*.png' | wc -l | tr -d ' ')
+          echo "verification JS: $JS_COUNT, mode icons: $ICON_COUNT"
+          test "$JS_COUNT" -ge 2 || { echo "Qishui verification JS missing from .app"; exit 1; }
+          test "$ICON_COUNT" -ge 40 || { echo "Qishui mode icons missing from .app"; exit 1; }
+
+          # BeatNet model check: upstream 3.8 AutoMix beat analysis needs
+          # BeatNetBDA.mlpackage inside the .app; BeatNetFix.patch looks it
+          # up via Bundle(for:)/Bundle.main/Kumone_KumoneCore.bundle.
+          echo "BeatNet resources in .app:"
+          find "$APP" -path '*BeatNetBDA.mlpackage*' | head -20
+          MODEL_COUNT=$(find "$APP" -path '*BeatNetBDA.mlpackage/Data/com.apple.CoreML/model.mlmodel' | wc -l | tr -d ' ')
+          WEIGHT_COUNT=$(find "$APP" -path '*BeatNetBDA.mlpackage/Data/com.apple.CoreML/weights/weight.bin' | wc -l | tr -d ' ')
+          echo "BeatNet model.mlmodel: $MODEL_COUNT, weight.bin: $WEIGHT_COUNT"
+          test "$MODEL_COUNT" -ge 1 || { echo "BeatNet model.mlmodel missing from .app"; exit 1; }
+          test "$WEIGHT_COUNT" -ge 1 || { echo "BeatNet weight.bin missing from .app"; exit 1; }
+
+          rm -rf Payload imusic.ipa
+
+          mkdir Payload
+
+          cp -R "$APP" Payload/
+
+          zip -r -q imusic.ipa Payload
+
+          ls -l imusic.ipa
+
+          unzip -l imusic.ipa | head -5
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: imusic.ipa
+          path: Antunes/imusic.ipa
+          if-no-files-found: error
+          retention-days: 30
