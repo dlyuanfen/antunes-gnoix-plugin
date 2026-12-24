@@ -115,7 +115,7 @@ jobs:
             -derivedDataPath build/DerivedData \
             MARKETING_VERSION=${{ env.IPA_VERSION }} \
             CURRENT_PROJECT_VERSION=1 \
-            INFOPLIST_KEY_CFBundleDisplayName=imusic \
+            INFOPLIST_KEY_CFBundleDisplayName=imusic PRODUCT_BUNDLE_IDENTIFIER=com.dlyuanfen.imusic \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY= \
             CODE_SIGNING_REQUIRED=NO
@@ -139,7 +139,7 @@ jobs:
           echo "Version: $VERSION"
           echo "Display name: $DISPLAY_NAME"
 
-          test "$BUNDLE_ID" = "com.antunes.app" || { echo "Unexpected bundle id: $BUNDLE_ID"; exit 1; }
+          test "$BUNDLE_ID" = "com.dlyuanfen.imusic" || { echo "Unexpected bundle id: $BUNDLE_ID"; exit 1; }
           test "$VERSION" = "${{ env.IPA_VERSION }}" || { echo "Unexpected version: $VERSION"; exit 1; }
           test "$DISPLAY_NAME" = "imusic" || { echo "Unexpected display name: $DISPLAY_NAME"; exit 1; }
 
