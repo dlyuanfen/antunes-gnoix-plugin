@@ -1,10 +1,10 @@
 {
   "id": "antunes",
   "name": "imusic",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "apiVersion": 1,
-  "downloadURL": "https://github.com/dlyuanfen/imusic/releases/download/v1.14.0/imusic.ipa",
-  "sha256": "9fb7f62eb8c633e6cfaa238654db8a6b974407f9a484e29c98606ca81d692310",
-  "size": 9992635,
-  "changelog": "跟随上游 Antunes 4.9（跳过 4.8）：QQ 音乐加歌单失败修复、推荐/精选/每日推荐每日静默自动刷新、播放器美化菜单、iOS 底栏颜色、进出播放器卡顿与横屏圆角、壁纸白边修复；4.8 的分主题/方向图片壁纸与壁纸库、精选/搜索跟随平台开关、酷狗收藏专辑一并带入；双播放器底栏继续去掉。"
+  "downloadURL": "https://github.com/dlyuanfen/imusic/releases/download/v1.15.0/imusic.ipa",
+  "sha256": "d0b218b8a04474173d7086aa90b158cbac7d7770a7389e69acd0eb767d79eae5",
+  "size": 10089972,
+  "changelog": "跟随上游 Antunes 5.0：歌手页艺术字与完整作品、液态按钮、播放页快捷入口、歌单排序云同步、搜索自动弹键盘，及播放器/搜索/下载/多平台内容优化。双播放器底栏继续去掉，只保留 imusic 单播放栏 + 小房子。IPA 包名改为 com.dlyuanfen.imusic，与旧版并存为新 App，需重新登录，旧版先别删。未经手机验证。"
 }
