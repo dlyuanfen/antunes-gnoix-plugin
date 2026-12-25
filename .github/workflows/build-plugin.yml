@@ -10,7 +10,7 @@
 #       或在设置里导入；manifest 的 apiVersion 要与宿主一致。）
 #
 # 每次跑都会从上游重新拉源码、打补丁、重新编，所以产物永远对应
-# Antunes 5.0 + Gnoix main 当时的代码；上游改了契约，CI 会直接编失败，
+# Antunes 5.1 + Gnoix main 当时的代码；上游改了契约，CI 会直接编失败，
 # 而不是悄悄给你一个旧版插件。
 name: Build Antunes plugin
 
@@ -43,7 +43,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Anyu1014/Antunes
-          ref: "6d615031a1c7c83ca4f7ea2152301187e20beda2"
+          ref: "a89f32c45f546718e09511418b850d0739b57b2b"
           path: Antunes
 
       - name: Checkout Gnoix (PluginKit)
