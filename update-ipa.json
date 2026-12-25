@@ -1,10 +1,10 @@
 {
   "id": "antunes",
   "name": "imusic",
-  "version": "1.15.0",
+  "version": "3.0.0",
   "apiVersion": 1,
-  "downloadURL": "https://github.com/dlyuanfen/imusic/releases/download/v1.15.0/imusic.ipa",
-  "sha256": "d0b218b8a04474173d7086aa90b158cbac7d7770a7389e69acd0eb767d79eae5",
-  "size": 10089972,
-  "changelog": "跟随上游 Antunes 5.0：歌手页艺术字与完整作品、液态按钮、播放页快捷入口、歌单排序云同步、搜索自动弹键盘，及播放器/搜索/下载/多平台内容优化。双播放器底栏继续去掉，只保留 imusic 单播放栏 + 小房子。IPA 包名改为 com.dlyuanfen.imusic，与旧版并存为新 App，需重新登录，旧版先别删。未经手机验证。"
+  "downloadURL": "https://github.com/dlyuanfen/imusic/releases/download/v3.0.0/imusic.ipa",
+  "sha256": "9eb57a93bb24eaddc816ccffefd772ed96de54e293c2de15e70802d5b95e5586",
+  "size": 10089969,
+  "changelog": "版本号升 3.0.0，避开 GitHub 同名 iMusic v2.2 的更新提示；功能与 1.15.0 相同（上游 Antunes 5.0），只保留 imusic 单播放栏 + 小房子。未经手机验证。"
 }
