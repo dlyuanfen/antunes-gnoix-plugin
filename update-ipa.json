@@ -1,10 +1,10 @@
 {
   "id": "antunes",
   "name": "imusic",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "apiVersion": 1,
-  "downloadURL": "https://github.com/dlyuanfen/imusic/releases/download/v3.0.1/imusic.ipa",
-  "sha256": "54dbb5e064748a71f691cdf5aeb3540a212744d6e134f1daf6e6d08f6006ca41",
-  "size": 10184394,
-  "changelog": "跟随上游 Antunes 5.1：提前预加载（1–10 首）与仅 Wi-Fi 开关、ProMotion 强制 120 帧、多歌手跳转区分、电台/漫游左键改收藏、单色主题对比度、搜索键盘误弹修复、锁屏切歌恢复、单曲歌词来源隔离、网易云验证码登录优化、24pt 玻璃卡片。只保留 imusic 单播放栏 + 小房子，双播放栏继续去掉。未经手机验证。"
+  "downloadURL": "https://github.com/dlyuanfen/imusic/releases/download/v3.0.2/imusic.ipa",
+  "sha256": "f8c2a2ad3a5395de092035af4f1dae90766d022a2b20131b142be68b672e4a18",
+  "size": 10234521,
+  "changelog": "跟随上游 Antunes 5.2：新增进度条副歌定位（设置 → 播放器与歌单风格，可选关 / 定位点 / 区域，默认定位点，覆盖条形与环形进度条，点击吸附并震动反馈）；Apple Music 风格播放器翻译 / 注音按钮移至进度条上方并随歌词对齐，开关翻译 / 注音时保持当前歌词句锚定；修复「播放来源」设置行异常换行；壁纸导航栏透明处理优化。只保留 imusic 单播放栏 + 小房子，双播放栏继续去掉。未经手机验证。"
 }
